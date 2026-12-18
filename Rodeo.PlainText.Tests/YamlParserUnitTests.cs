@@ -12,7 +12,7 @@ public class YamlParserUnitTests
         var yaml = "name: Josh";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -25,7 +25,7 @@ public class YamlParserUnitTests
         var yaml = "numbers:\n  - 1\n  - 2";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         var numbersNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "numbers");
@@ -42,7 +42,7 @@ public class YamlParserUnitTests
         var yaml = "number: 1.10";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("1.10", result.Node?.Children?.FirstOrDefault(n => n.Name == "number")?.Value);
@@ -55,7 +55,7 @@ public class YamlParserUnitTests
         var yaml = "object: {}";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         var objectNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "object");
@@ -70,7 +70,7 @@ public class YamlParserUnitTests
         var yaml = "";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -85,7 +85,7 @@ public class YamlParserUnitTests
         var yaml = "name: Josh\nage: 42\nisStudent: false";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -100,7 +100,7 @@ public class YamlParserUnitTests
         var yaml = "{}";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal(DataNodeType.Object, result.Node?.NodeType);
@@ -114,7 +114,7 @@ public class YamlParserUnitTests
         var yaml = "person:\n  name: John\n  age: 30";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         var personNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "person");
@@ -132,7 +132,7 @@ public class YamlParserUnitTests
         var yaml = "name: Josh\nage: 42\ninvalid_yaml: [1, 2, 3\ncity: Aberdeen";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -147,7 +147,7 @@ public class YamlParserUnitTests
         var yaml = "age: \"42\"";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         var ageNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "age");
         Assert.NotNull(ageNode);
@@ -164,7 +164,7 @@ public class YamlParserUnitTests
         // Arrange
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         var nameNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "name");
         Assert.NotNull(nameNode);
@@ -179,7 +179,7 @@ public class YamlParserUnitTests
         var yaml = "count: 1,000";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         var countNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "count");
         Assert.NotNull(countNode);
@@ -193,7 +193,7 @@ public class YamlParserUnitTests
         var yaml = "name: Josh\nage: 42\ninvalid_yaml";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -208,7 +208,7 @@ public class YamlParserUnitTests
         var yaml = "# This is a comment";
         var yamlParser = new YamlParser();
         // Act
-        var result = yamlParser.Parse(yaml);
+        var result = Assert.IsType<TreeResult>(yamlParser.Parse(yaml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);

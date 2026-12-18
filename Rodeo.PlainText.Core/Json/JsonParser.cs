@@ -8,12 +8,12 @@ public class JsonParser : IPlainTextDataParser
 {
     private const int LineOffset = Constants.LineOffset;
 
-    public DataNodeResult Parse(string json)
+    public ParseResult Parse(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
             // Empty or whitespace JSON string, return an empty DataNodeResult with no node and no message
-            return new DataNodeResult { Node = null, Message = null, LineNumber = null };
+            return new TreeResult { Node = null, Message = null, LineNumber = null };
         }
         else
         {
@@ -22,12 +22,12 @@ public class JsonParser : IPlainTextDataParser
                 using (JsonDocument doc = JsonDocument.Parse(json))
                 {
                     DataNode node = ParseElement(doc.RootElement, null);
-                    return new DataNodeResult { Node = node };
+                    return new TreeResult { Node = node };
                 }
             }
             catch (JsonException ex)
             {
-                return new DataNodeResult { Message = ex.Message, LineNumber = ex.LineNumber + LineOffset };
+                return new TreeResult { Message = ex.Message, LineNumber = ex.LineNumber + LineOffset };
             }
         }
     }

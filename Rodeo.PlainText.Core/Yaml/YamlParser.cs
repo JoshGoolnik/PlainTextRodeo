@@ -7,12 +7,12 @@ namespace Rodeo.PlainText.Core.Yaml;
 
 public class YamlParser : IPlainTextDataParser
 {
-    public DataNodeResult Parse(string yaml)
+    public ParseResult Parse(string yaml)
     {
         if (string.IsNullOrWhiteSpace(yaml))
         {
-            // Empty or whitespace YAML string, return an empty DataNodeResult with no node and no message
-            return EmptyDataNodeResult();
+            // Empty or whitespace YAML string, return an empty ParseResult with no node and no message
+            return EmptyTreeResult();
         }
         else
         {
@@ -24,23 +24,23 @@ public class YamlParser : IPlainTextDataParser
 
                 if (yamlStream.Documents.Count == 0)
                 {
-                    // No documents found in the YAML string, return an empty DataNodeResult with no node and no message
-                    return EmptyDataNodeResult();
+                    // No documents found in the YAML string, return an empty TreeResult with no node and no message
+                    return EmptyTreeResult();
                 }
 
                 var rootNode = yamlStream.Documents[0].RootNode;
                 var dataNode = ParseElement(rootNode, null);
-                return new DataNodeResult { Node = dataNode };
+                return new TreeResult { Node = dataNode };
             }
             // We have two catches here, for two different issues - first if there's a normal YamlException...
             catch (YamlException ex)
             {
-                return new DataNodeResult { Message = ex.Message, LineNumber = ex.Start.Line };
+                return new TreeResult { Message = ex.Message, LineNumber = ex.Start.Line };
             }
             // ... second if you get specific errors, like an unclosed bracket and a new line. I'm not sure why it doesn't use Yaml Exception...
             catch (InvalidOperationException ex)
             {
-                return new DataNodeResult { Message = ex.Message };
+                return new TreeResult { Message = ex.Message };
             }
         }
     }
@@ -109,5 +109,5 @@ public class YamlParser : IPlainTextDataParser
         return DataNodeType.String;
     }
 
-    private DataNodeResult EmptyDataNodeResult() => new DataNodeResult { Node = null, Message = null, LineNumber = null };
+    private TreeResult EmptyTreeResult() => new TreeResult { Node = null, Message = null, LineNumber = null };
 }

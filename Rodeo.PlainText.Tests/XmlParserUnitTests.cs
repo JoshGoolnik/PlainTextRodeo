@@ -12,7 +12,7 @@ public class XmlParserUnitTests
         var xml = "<root><name>Josh</name></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -25,7 +25,7 @@ public class XmlParserUnitTests
         var xml = "<root><numbers><number>1</number><number>2</number></numbers></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         var numbersNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "numbers");
@@ -42,7 +42,7 @@ public class XmlParserUnitTests
         var xml = "<root><number>1.10</number></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("1.10", result.Node?.Children?.FirstOrDefault(n => n.Name == "number")?.Value);
@@ -55,7 +55,7 @@ public class XmlParserUnitTests
         var xml = "<root><object></object></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         var objectNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "object");
@@ -71,7 +71,7 @@ public class XmlParserUnitTests
         var xml = "";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -86,7 +86,7 @@ public class XmlParserUnitTests
         var xml = "<root><person id=\"1\" role=\"admin\" /></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         var personNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "person");
@@ -107,7 +107,7 @@ public class XmlParserUnitTests
         var xml = "<root><price currency=\"GBP\">10</price></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         var priceNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "price");
@@ -123,7 +123,7 @@ public class XmlParserUnitTests
         var xml = "<root><code><![CDATA[a < b]]></code></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("a < b", result.Node?.Children?.FirstOrDefault(n => n.Name == "code")?.Value);
@@ -136,7 +136,7 @@ public class XmlParserUnitTests
         var xml = "<p>Hello <b>big</b> world</p>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.NotNull(result.Node);
@@ -159,7 +159,7 @@ public class XmlParserUnitTests
         var xml = "<?xml version=\"1.0\"?>\n<!-- a comment -->\n<root>\n  <!-- another comment -->\n  <name>Josh</name>\n  <age>21</age>\n</root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.NotNull(result.Node);
@@ -176,7 +176,7 @@ public class XmlParserUnitTests
         var xml = "<!DOCTYPE root [<!ENTITY me \"Josh\">]><root><name>&me; &amp; co</name></root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh & co", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -189,7 +189,7 @@ public class XmlParserUnitTests
         var xml = "<root>\n<name>Josh\n</root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -204,7 +204,7 @@ public class XmlParserUnitTests
         var xml = "<?xml version=\"1.0\"?>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -228,7 +228,7 @@ public class XmlParserUnitTests
             "]><root>&g;</root>";
         var xmlParser = new XmlParser();
         // Act
-        var result = xmlParser.Parse(xml);
+        var result = Assert.IsType<TreeResult>(xmlParser.Parse(xml));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);

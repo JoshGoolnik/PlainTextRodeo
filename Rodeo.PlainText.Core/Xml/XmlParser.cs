@@ -13,12 +13,12 @@ public class XmlParser : IPlainTextDataParser
     // Upper limit on the text that DTD entities are allowed to expand into, so a few lines of nested entities can't balloon into gigabytes
     private const long MaxCharactersFromEntities = 1_000_000;
 
-    public DataNodeResult Parse(string xml)
+    public ParseResult Parse(string xml)
     {
         if (string.IsNullOrWhiteSpace(xml))
         {
-            // Empty or whitespace XML string, return an empty DataNodeResult with no node and no message
-            return new DataNodeResult { Node = null, Message = null, LineNumber = null };
+            // Empty or whitespace XML string, return an empty ParseResult with no node and no message
+            return new TreeResult { Node = null, Message = null, LineNumber = null };
         }
         else
         {
@@ -33,15 +33,15 @@ public class XmlParser : IPlainTextDataParser
                 if (xmlDoc.DocumentElement == null)
                 {
                     // Load() throws when the root element is missing, so this is only here to keep the compiler's null checks honest
-                    return new DataNodeResult { Node = null, Message = null, LineNumber = null };
+                    return new TreeResult { Node = null, Message = null, LineNumber = null };
                 }
 
-                return new DataNodeResult { Node = ParseElement(xmlDoc.DocumentElement) };
+                return new TreeResult { Node = ParseElement(xmlDoc.DocumentElement) };
             }
             catch (XmlException ex)
             {
                 // XmlException line numbers are already 1-based (unlike JsonException), so no LineOffset here. Zero means "no line information"
-                return new DataNodeResult { Message = ex.Message, LineNumber = ex.LineNumber > 0 ? ex.LineNumber : null };
+                return new TreeResult { Message = ex.Message, LineNumber = ex.LineNumber > 0 ? ex.LineNumber : null };
             }
         }
     }

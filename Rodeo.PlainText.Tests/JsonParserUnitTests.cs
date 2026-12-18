@@ -13,7 +13,7 @@ public class JsonParserUnitTests
         var json = "{\"name\":\"Josh\"}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -26,7 +26,7 @@ public class JsonParserUnitTests
         var json = "{\"numbers\":[1,2]}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         var numbersNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "numbers");
@@ -43,7 +43,7 @@ public class JsonParserUnitTests
         var json = "{\"number\":1.10}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("1.10", result.Node?.Children?.FirstOrDefault(n => n.Name == "number")?.Value);
@@ -56,7 +56,7 @@ public class JsonParserUnitTests
         var json = "{\"object\":{}}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         var objectNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "object");
@@ -72,7 +72,7 @@ public class JsonParserUnitTests
         var json = "";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         Assert.Null(result.Node);
@@ -87,7 +87,7 @@ public class JsonParserUnitTests
         var json = "{\"name\":\"Josh\",\"age\":42,\"isStudent\":false}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Josh", result.Node?.Children?.FirstOrDefault(n => n.Name == "name")?.Value);
@@ -102,7 +102,7 @@ public class JsonParserUnitTests
         var json = "{}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         Assert.Equal(DataNodeType.Object, result.Node?.NodeType);
@@ -116,7 +116,7 @@ public class JsonParserUnitTests
         var json = "{\"person\":{\"name\":\"John\",\"age\":30}}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.NotNull(result);
         var personNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "person");
@@ -133,7 +133,7 @@ public class JsonParserUnitTests
         var json = "{\"name\":null}";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         var nameNode = result.Node?.Children?.FirstOrDefault(n => n.Name == "name");
         Assert.NotNull(nameNode);
@@ -148,7 +148,7 @@ public class JsonParserUnitTests
         var json = "{\"name\": }";
         var jsonParser = new JsonParser();
         // Act
-        var result = jsonParser.Parse(json);
+        var result = Assert.IsType<TreeResult>(jsonParser.Parse(json));
         // Assert
         Assert.Null(result.Node);
         Assert.NotNull(result.Message);

@@ -55,21 +55,22 @@ public partial class MainWindow : Window
         UpdateTreeViewAndStatusText(parser.Parse(input));
     }
 
-    private void UpdateTreeViewAndStatusText(DataNodeResult result)
+    private void UpdateTreeViewAndStatusText(ParseResult result)
     {
-        if (result.Node != null)
-        {
-            outputTreeView.ItemsSource = new[] { result.Node };
-            statusTextBox.Text = "Valid Input :)";
-        }
-        else if (result.Message != null)
-        {
-            statusTextBox.Text = $"Line {result.LineNumber}: {result.Message}";
-        }
-        else
-        {   
-            outputTreeView.ItemsSource = null;
-            statusTextBox.Text = "Nothing to display.";
-        }
+        if (result is TreeResult tree && tree.Node != null)
+            if (tree.Node != null)
+            {
+                outputTreeView.ItemsSource = new[] { tree.Node };
+                statusTextBox.Text = "Valid Input :)";
+            }
+            else if (result.Message != null)
+            {
+                statusTextBox.Text = $"Line {result.LineNumber}: {result.Message}";
+            }
+            else
+            {
+                outputTreeView.ItemsSource = null;
+                statusTextBox.Text = "Nothing to display.";
+            }
     }
 }

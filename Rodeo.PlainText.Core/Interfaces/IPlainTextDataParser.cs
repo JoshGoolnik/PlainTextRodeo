@@ -4,6 +4,6 @@ namespace Rodeo.PlainText.Core.Interfaces
 {
     public interface IPlainTextDataParser
     {
-        DataNodeResult Parse(string input);
+        ParseResult Parse(string input);
     }
 }
