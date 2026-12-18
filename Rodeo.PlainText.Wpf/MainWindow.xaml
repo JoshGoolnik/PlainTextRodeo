@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Rodeo.PlainText.Wpf"
         xmlns:entities="clr-namespace:Rodeo.PlainText.Core.Entities;assembly=Rodeo.PlainText.Core"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
     <Grid>
@@ -21,6 +22,7 @@
             <ComboBoxItem Content="JSON" IsSelected="True"/>
             <ComboBoxItem Content="YAML" />
             <ComboBoxItem Content="XML" />
+            <ComboBoxItem Content="Markdown" />
         </ComboBox>
         <TextBox Name="inputTextBox" AcceptsReturn="True" Text="Hello, World!" Grid.Row="1" 
                  FontSize="14" FontFamily="Consolas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" 
@@ -51,6 +53,8 @@
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
+        <!-- Markdown preview. Shares the right-hand cell with the tree view; only one of the two is visible at a time -->
+        <wv2:WebView2 Name="markdownWebView" Grid.Column="1" Grid.Row="1" Visibility="Collapsed" />
         <TextBox Name="statusTextBox" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
     </Grid>
 </Window>

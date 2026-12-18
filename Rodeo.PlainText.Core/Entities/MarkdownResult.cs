@@ -1,10 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace Rodeo.PlainText.Core.Entities;
 
-namespace Rodeo.PlainText.Core.Entities
+public record MarkdownResult : ParseResult
 {
-    internal class MarkdownResult
-    {
-    }
+    // The rendered HTML fragment (just the body content, no <html> or <head>). How it gets styled and displayed is up to the UI
+    public string? Html { get; init; }
 }
