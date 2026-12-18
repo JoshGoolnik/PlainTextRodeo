@@ -57,20 +57,21 @@ public partial class MainWindow : Window
 
     private void UpdateTreeViewAndStatusText(ParseResult result)
     {
-        if (result is TreeResult tree && tree.Node != null)
-            if (tree.Node != null)
-            {
-                outputTreeView.ItemsSource = new[] { tree.Node };
-                statusTextBox.Text = "Valid Input :)";
-            }
-            else if (result.Message != null)
-            {
-                statusTextBox.Text = $"Line {result.LineNumber}: {result.Message}";
-            }
-            else
-            {
-                outputTreeView.ItemsSource = null;
-                statusTextBox.Text = "Nothing to display.";
-            }
+        if (result.Message != null)
+        {
+            // Invalid input: keep showing the last good tree, and say what's wrong.
+            // Some errors (e.g. YAML's InvalidOperationException) come without a line number, so only mention the line when we have one.
+            statusTextBox.Text = result.LineNumber != null ? $"Line {result.LineNumber}: {result.Message}" : result.Message;
+        }
+        else if (result is TreeResult tree && tree.Node != null)
+        {
+            outputTreeView.ItemsSource = new[] { tree.Node };
+            statusTextBox.Text = "Valid Input :)";
+        }
+        else
+        {
+            outputTreeView.ItemsSource = null;
+            statusTextBox.Text = "Nothing to display.";
+        }
     }
 }
