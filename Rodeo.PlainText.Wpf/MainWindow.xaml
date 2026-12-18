@@ -3,11 +3,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Rodeo.PlainText.Wpf"
         xmlns:entities="clr-namespace:Rodeo.PlainText.Core.Entities;assembly=Rodeo.PlainText.Core"
-        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:viewModels="clr-namespace:Rodeo.PlainText.ViewModels;assembly=Rodeo.PlainText.ViewModels"
+        xmlns:controls="clr-namespace:Rodeo.PlainText.Wpf.Controls"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        d:DataContext="{d:DesignInstance Type=viewModels:MainViewModel}"
+        Title="Plain Text Rodeo" Height="450" Width="800">
+    <!-- The DataContext (a MainViewModel) is set in App.xaml.cs. d:DataContext only tells the designer and IntelliSense what the bindings point at -->
+    <Window.Resources>
+        <!-- Turns the view model's true/false IsXxxPreviewVisible properties into Visible/Collapsed -->
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
+    </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -18,17 +24,17 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="20" />
         </Grid.RowDefinitions>
-        <ComboBox Name="fileTypeComboBox" Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <ComboBoxItem Content="JSON" IsSelected="True"/>
-            <ComboBoxItem Content="YAML" />
-            <ComboBoxItem Content="XML" />
-            <ComboBoxItem Content="Markdown" />
-        </ComboBox>
-        <TextBox Name="inputTextBox" AcceptsReturn="True" Text="Hello, World!" Grid.Row="1" 
+        <ComboBox Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                  ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" DisplayMemberPath="Name" />
+        <!-- UpdateSourceTrigger=PropertyChanged pushes every keystroke to the view model. The default for a TextBox is only when it loses focus -->
+        <TextBox AcceptsReturn="True" Grid.Row="1"
+                 Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                  FontSize="14" FontFamily="Consolas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" 
                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
         <GridSplitter Grid.Column="0" Grid.Row="1" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Background="Gray" />
-        <TreeView Name="outputTreeView" Grid.Column="1" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <TreeView Grid.Column="1" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                  ItemsSource="{Binding TreeNodes}"
+                  Visibility="{Binding IsTreePreviewVisible, Converter={StaticResource BooleanToVisibility}}">
             <TreeView.ItemTemplate>
                 <HierarchicalDataTemplate DataType="{x:Type entities:DataNode}" ItemsSource="{Binding Children}">
                     <StackPanel Orientation="Horizontal">
@@ -53,8 +59,12 @@
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
-        <!-- Markdown preview. Shares the right-hand cell with the tree view; only one of the two is visible at a time -->
-        <wv2:WebView2 Name="markdownWebView" Grid.Column="1" Grid.Row="1" Visibility="Collapsed" />
-        <TextBox Name="statusTextBox" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        <!-- Markdown preview. Shares the right-hand cell with the tree view; the view model decides which one is visible -->
+        <controls:MarkdownPreview Grid.Column="1" Grid.Row="1"
+                                  Html="{Binding MarkdownHtml}"
+                                  Visibility="{Binding IsMarkdownPreviewVisible, Converter={StaticResource BooleanToVisibility}}" />
+        <!-- Mode=OneWay because StatusText has a private setter: a TextBox binds two-way by default and would fail trying to write back -->
+        <TextBox Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                 Text="{Binding StatusText, Mode=OneWay}" IsReadOnly="True" />
     </Grid>
 </Window>

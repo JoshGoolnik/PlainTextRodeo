@@ -1,6 +1,6 @@
 ﻿using System.Net;
 
-namespace Rodeo.PlainText.Wpf;
+namespace Rodeo.PlainText.Wpf.Controls;
 
 /// <summary>
 /// Wraps the HTML fragment from the Markdown parser in a complete page, with styling and a content security policy, ready for WebView2.
