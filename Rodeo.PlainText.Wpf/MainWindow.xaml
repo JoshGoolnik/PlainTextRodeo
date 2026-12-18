@@ -8,12 +8,32 @@
         xmlns:controls="clr-namespace:Rodeo.PlainText.Wpf.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=viewModels:MainViewModel}"
-        Title="Plain Text Rodeo" Height="450" Width="800">
+        Title="{Binding WindowTitle}" Height="450" Width="800">
     <!-- The DataContext (a MainViewModel) is set in App.xaml.cs. d:DataContext only tells the designer and IntelliSense what the bindings point at -->
     <Window.Resources>
         <!-- Turns the view model's true/false IsXxxPreviewVisible properties into Visible/Collapsed -->
         <BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
     </Window.Resources>
+    <!-- Keyboard shortcuts for the File menu. They live on the window, so they work wherever the focus is -->
+    <Window.InputBindings>
+        <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding NewCommand}" />
+        <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
+        <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCommand}" />
+        <KeyBinding Key="S" Modifiers="Ctrl+Shift" Command="{Binding SaveAsCommand}" />
+    </Window.InputBindings>
+    <!-- The DockPanel puts the menu along the top and gives the rest of the space to the grid underneath -->
+    <DockPanel>
+    <Menu DockPanel.Dock="Top">
+        <!-- The _ marks the Alt shortcut letter: Alt+F opens File. InputGestureText only displays the shortcut; the KeyBindings above make it work -->
+        <MenuItem Header="_File">
+            <MenuItem Header="_New" Command="{Binding NewCommand}" InputGestureText="Ctrl+N" />
+            <MenuItem Header="_Open..." Command="{Binding OpenCommand}" InputGestureText="Ctrl+O" />
+            <MenuItem Header="_Save" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
+            <MenuItem Header="Save _As..." Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
+            <Separator />
+            <MenuItem Header="E_xit" Click="ExitMenuItem_Click" />
+        </MenuItem>
+    </Menu>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -71,4 +91,5 @@
         <TextBox Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                  Text="{Binding StatusText, Mode=OneWay}" IsReadOnly="True" />
     </Grid>
+    </DockPanel>
 </Window>
