@@ -73,6 +73,9 @@ public class MainViewModel : ObservableObject
 
     public TableData? Table { get; private set => SetProperty(ref field, value); }
 
+    // The line the parser complained about, so the editor can mark it. Null whenever the input is valid (or empty)
+    public long? ErrorLineNumber { get; private set => SetProperty(ref field, value); }
+
     public PreviewKind ActivePreview
     {
         get;
@@ -97,6 +100,7 @@ public class MainViewModel : ObservableObject
     private void Refresh()
     {
         var result = _selectedFormat.Parser.Parse(_inputText);
+        ErrorLineNumber = result.Message != null ? result.LineNumber : null;
 
         if (result.Message != null)
         {
