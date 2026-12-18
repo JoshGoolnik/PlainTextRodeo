@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Rodeo.PlainText.Core\Rodeo.PlainText.Core.csproj" />
+    <ProjectReference Include="..\Rodeo.PlainText.ViewModels\Rodeo.PlainText.ViewModels.csproj" />
   </ItemGroup>
 
   <ItemGroup>
