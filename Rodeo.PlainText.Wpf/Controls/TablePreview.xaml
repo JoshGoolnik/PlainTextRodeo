@@ -1,0 +1,16 @@
+﻿<UserControl x:Class="Rodeo.PlainText.Wpf.Controls.TablePreview"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Columns are created in code (TablePreview.xaml.cs), because their number and names come from the CSV.
+         Row and column virtualisation mean only the cells on screen are created, so big files stay responsive.
+         Sorting is off for now: the columns bind by position ([0], [1]...), and sorting on that kind of binding needs extra work -->
+    <DataGrid x:Name="dataGrid"
+              AutoGenerateColumns="False"
+              IsReadOnly="True"
+              CanUserAddRows="False"
+              CanUserDeleteRows="False"
+              CanUserSortColumns="False"
+              EnableRowVirtualization="True"
+              EnableColumnVirtualization="True"
+              HeadersVisibility="All" />
+</UserControl>

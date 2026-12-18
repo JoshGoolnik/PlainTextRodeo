@@ -7,5 +7,6 @@ public enum PreviewKind
 {
     None,
     Tree,
-    Markdown
+    Markdown,
+    Table
 }

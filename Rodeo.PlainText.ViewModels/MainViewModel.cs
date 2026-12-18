@@ -71,6 +71,8 @@ public class MainViewModel : ObservableObject
 
     public string? MarkdownHtml { get; private set => SetProperty(ref field, value); }
 
+    public TableData? Table { get; private set => SetProperty(ref field, value); }
+
     public PreviewKind ActivePreview
     {
         get;
@@ -81,6 +83,7 @@ public class MainViewModel : ObservableObject
                 // These two are calculated from ActivePreview, so they change whenever it does
                 OnPropertyChanged(nameof(IsTreePreviewVisible));
                 OnPropertyChanged(nameof(IsMarkdownPreviewVisible));
+                OnPropertyChanged(nameof(IsTablePreviewVisible));
             }
         }
     }
@@ -88,6 +91,8 @@ public class MainViewModel : ObservableObject
     public bool IsTreePreviewVisible => ActivePreview == PreviewKind.Tree;
 
     public bool IsMarkdownPreviewVisible => ActivePreview == PreviewKind.Markdown;
+
+    public bool IsTablePreviewVisible => ActivePreview == PreviewKind.Table;
 
     private void Refresh()
     {
@@ -113,6 +118,12 @@ public class MainViewModel : ObservableObject
                 ActivePreview = PreviewKind.Markdown;
                 StatusText = ValidInputMessage;
                 break;
+            case TableResult { Table: not null } table:
+                Table = table.Table;
+                ActivePreview = PreviewKind.Table;
+                // The size of the table is worth knowing at a glance, especially for a file too long to scroll through
+                StatusText = $"{ValidInputMessage} {CountOf(table.Table.Rows.Count, "row")}, {CountOf(table.Table.Headers.Count, "column")}";
+                break;
             default:
                 ClearPreviews();
                 StatusText = NothingToDisplayMessage;
@@ -124,6 +135,9 @@ public class MainViewModel : ObservableObject
     {
         TreeNodes = null;
         MarkdownHtml = null;
+        Table = null;
         ActivePreview = PreviewKind.None;
     }
+
+    private static string CountOf(int count, string thing) => count == 1 ? $"1 {thing}" : $"{count} {thing}s";
 }
