@@ -13,7 +13,7 @@ public class FormatRegistryUnitTests
         // Arrange & Act
         var registry = FormatRegistry.CreateDefault();
         // Assert
-        Assert.Equal(new[] { "JSON", "YAML", "XML", "Markdown" }, registry.Formats.Select(format => format.Name));
+        Assert.Equal(new[] { "JSON", "YAML", "XML", "Markdown", "CSV", "TSV" }, registry.Formats.Select(format => format.Name));
     }
 
     [Theory]
@@ -24,6 +24,9 @@ public class FormatRegistryUnitTests
     [InlineData(".xml", "XML")]
     [InlineData(".md", "Markdown")]
     [InlineData(".markdown", "Markdown")]
+    [InlineData(".csv", "CSV")]
+    [InlineData(".tsv", "TSV")]
+    [InlineData(".tab", "TSV")]
     public void TestFormatRegistry_FindByKnownExtension_ReturnsFormat(string extension, string expectedName)
     {
         // Arrange
@@ -69,10 +72,10 @@ public class FormatRegistryUnitTests
         var registry = FormatRegistry.CreateDefault();
         // Act
         var json = registry.FindByName("json");
-        var csv = registry.FindByName("CSV");
+        var unknown = registry.FindByName("INI");
         // Assert
         Assert.Equal("JSON", json?.Name);
-        Assert.Null(csv);
+        Assert.Null(unknown);
     }
 
     [Fact]

@@ -59,10 +59,14 @@
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
-        <!-- Markdown preview. Shares the right-hand cell with the tree view; the view model decides which one is visible -->
+        <!-- Markdown preview. Shares the right-hand cell with the tree view and the table; the view model decides which one is visible -->
         <controls:MarkdownPreview Grid.Column="1" Grid.Row="1"
                                   Html="{Binding MarkdownHtml}"
                                   Visibility="{Binding IsMarkdownPreviewVisible, Converter={StaticResource BooleanToVisibility}}" />
+        <!-- CSV and TSV preview. Same cell again -->
+        <controls:TablePreview Grid.Column="1" Grid.Row="1"
+                               Table="{Binding Table}"
+                               Visibility="{Binding IsTablePreviewVisible, Converter={StaticResource BooleanToVisibility}}" />
         <!-- Mode=OneWay because StatusText has a private setter: a TextBox binds two-way by default and would fail trying to write back -->
         <TextBox Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                  Text="{Binding StatusText, Mode=OneWay}" IsReadOnly="True" />

@@ -1,4 +1,5 @@
-﻿using Rodeo.PlainText.Core.Json;
+﻿using Rodeo.PlainText.Core.Csv;
+using Rodeo.PlainText.Core.Json;
 using Rodeo.PlainText.Core.Markdown;
 using Rodeo.PlainText.Core.Xml;
 using Rodeo.PlainText.Core.Yaml;
@@ -31,6 +32,8 @@ public class FormatRegistry
         new PlainTextFormat("YAML", [".yaml", ".yml"], new YamlParser()),
         new PlainTextFormat("XML", [".xml"], new XmlParser()),
         new PlainTextFormat("Markdown", [".md", ".markdown"], new MarkdownParser()),
+        new PlainTextFormat("CSV", [".csv"], new CsvParser(',')),
+        new PlainTextFormat("TSV", [".tsv", ".tab"], new CsvParser('\t')),
     ]);
 
     public PlainTextFormat? FindByName(string name) =>

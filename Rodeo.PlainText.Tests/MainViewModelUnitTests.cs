@@ -127,6 +127,39 @@ public class MainViewModelUnitTests
     }
 
     [Fact]
+    public void TestMainViewModel_CsvFormat_ShowsTablePreview()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("name,role\nJosh,Developer\nClaude,Assistant");
+        // Act
+        viewModel.SelectedFormat = FindFormat(viewModel, "CSV");
+        // Assert
+        Assert.NotNull(viewModel.Table);
+        Assert.Equal("name", viewModel.Table.Headers[0]);
+        Assert.Equal("Developer", viewModel.Table.Rows[0][1]);
+        Assert.Equal(PreviewKind.Table, viewModel.ActivePreview);
+        Assert.True(viewModel.IsTablePreviewVisible);
+        Assert.False(viewModel.IsTreePreviewVisible);
+        Assert.False(viewModel.IsMarkdownPreviewVisible);
+        Assert.Equal($"{MainViewModel.ValidInputMessage} 2 rows, 2 columns", viewModel.StatusText);
+    }
+
+    [Fact]
+    public void TestMainViewModel_InvalidCsv_KeepsLastGoodTableAndReportsLine()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("a,b\n1,2");
+        viewModel.SelectedFormat = FindFormat(viewModel, "CSV");
+        var goodTable = viewModel.Table;
+        // Act
+        viewModel.InputText = "a,b\n1,2\n3";
+        // Assert
+        Assert.Same(goodTable, viewModel.Table);
+        Assert.Equal(PreviewKind.Table, viewModel.ActivePreview);
+        Assert.StartsWith("Line 3:", viewModel.StatusText);
+    }
+
+    [Fact]
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert
