@@ -29,6 +29,7 @@
         <!-- The source editor. Its Text pushes every change to the view model, and ErrorLineNumber marks the line the parser complained about -->
         <controls:SourceEditor Grid.Row="1"
                                Text="{Binding InputText}"
+                               FormatName="{Binding SelectedFormat.Name}"
                                ErrorLineNumber="{Binding ErrorLineNumber}" />
         <GridSplitter Grid.Column="0" Grid.Row="1" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Background="Gray" />
         <TreeView Grid.Column="1" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"

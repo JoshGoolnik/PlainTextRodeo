@@ -2,6 +2,7 @@
 using System.Windows.Controls;
 using System.Windows.Data;
 using ICSharpCode.AvalonEdit.Rendering;
+using Rodeo.PlainText.Wpf.Highlighting;
 
 namespace Rodeo.PlainText.Wpf.Controls;
 
@@ -18,6 +19,10 @@ public partial class SourceEditor : UserControl
         {
             DefaultUpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
         });
+
+    // The name of the selected format (e.g. "JSON"), which picks the syntax colouring
+    public static readonly DependencyProperty FormatNameProperty = DependencyProperty.Register(
+        nameof(FormatName), typeof(string), typeof(SourceEditor), new PropertyMetadata(null, OnFormatNameChanged));
 
     public static readonly DependencyProperty ErrorLineNumberProperty = DependencyProperty.Register(
         nameof(ErrorLineNumber), typeof(long?), typeof(SourceEditor), new PropertyMetadata(null, OnErrorLineNumberChanged));
@@ -43,6 +48,12 @@ public partial class SourceEditor : UserControl
     {
         get => (string)GetValue(TextProperty);
         set => SetValue(TextProperty, value);
+    }
+
+    public string? FormatName
+    {
+        get => (string?)GetValue(FormatNameProperty);
+        set => SetValue(FormatNameProperty, value);
     }
 
     public long? ErrorLineNumber
@@ -80,6 +91,12 @@ public partial class SourceEditor : UserControl
         {
             editor.textEditor.Text = newText;
         }
+    }
+
+    private static void OnFormatNameChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var editor = (SourceEditor)sender;
+        editor.textEditor.SyntaxHighlighting = FormatHighlighting.ForFormat((string?)e.NewValue);
     }
 
     private static void OnErrorLineNumberChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)

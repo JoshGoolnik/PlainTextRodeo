@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- Syntax colouring for JSON in the source editor. Begin, End and Rule are .NET regular expressions, applied one line at a time -->
+<SyntaxDefinition name="Rodeo JSON" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Key" foreground="#0451A5" />
+  <Color name="String" foreground="#A31515" />
+  <Color name="Number" foreground="#098658" />
+  <Color name="Constant" foreground="#0000FF" />
+  <RuleSet>
+    <!-- A string followed by a colon is a property name. This span is listed first so it wins over the plain String span below -->
+    <Span color="Key" multiline="false">
+      <Begin>"(?=(?:[^"\\]|\\.)*"\s*:)</Begin>
+      <End>"</End>
+      <RuleSet>
+        <!-- Skip over escaped characters, so \" doesn't end the string -->
+        <Span begin="\\" end="." />
+      </RuleSet>
+    </Span>
+    <Span color="String" multiline="false">
+      <Begin>"</Begin>
+      <End>"</End>
+      <RuleSet>
+        <Span begin="\\" end="." />
+      </RuleSet>
+    </Span>
+    <Keywords color="Constant">
+      <Word>true</Word>
+      <Word>false</Word>
+      <Word>null</Word>
+    </Keywords>
+    <Rule color="Number">-?\b\d+(\.\d+)?([eE][-+]?\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>
