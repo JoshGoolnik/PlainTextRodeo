@@ -7,7 +7,7 @@ public class MainViewModelUnitTests
 {
     private const string ValidJson = "{\"name\":\"Josh\"}";
 
-    private static MainViewModel CreateViewModel(string initialText) => new MainViewModel(FormatRegistry.CreateDefault(), initialText);
+    private static MainViewModel CreateViewModel(string initialText) => new MainViewModel(FormatRegistry.CreateDefault(), new FakeDialogService(), initialText);
 
     private static PlainTextFormat FindFormat(MainViewModel viewModel, string name) => viewModel.Formats.Single(format => format.Name == name);
 
@@ -200,6 +200,6 @@ public class MainViewModelUnitTests
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert
-        Assert.Throws<ArgumentException>(() => new MainViewModel(new FormatRegistry([])));
+        Assert.Throws<ArgumentException>(() => new MainViewModel(new FormatRegistry([]), new FakeDialogService()));
     }
 }

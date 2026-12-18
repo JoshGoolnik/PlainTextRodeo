@@ -1,4 +1,6 @@
-﻿using Rodeo.PlainText.Core.Entities;
+﻿using System.Text;
+using System.Windows.Input;
+using Rodeo.PlainText.Core.Entities;
 using Rodeo.PlainText.Core.Formats;
 
 namespace Rodeo.PlainText.ViewModels;
@@ -9,20 +11,37 @@ namespace Rodeo.PlainText.ViewModels;
 /// </summary>
 public class MainViewModel : ObservableObject
 {
+    public const string AppName = "Plain Text Rodeo";
+    public const string UntitledDocumentName = "Untitled";
     public const string DefaultInputText = "Hello, World!";
     public const string ValidInputMessage = "Valid Input :)";
     public const string NothingToDisplayMessage = "Nothing to display.";
 
+    // UTF-8 without a byte order mark (BOM): the usual choice for plain text files, and what new files are saved as
+    private static readonly Encoding DefaultEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+    private readonly FormatRegistry _formatRegistry;
+    private readonly IDialogService _dialogs;
     private PlainTextFormat _selectedFormat;
     private string _inputText;
 
-    public MainViewModel(FormatRegistry formatRegistry, string initialText = DefaultInputText)
+    // The encoding the current file was read with, so saving writes it back the same way (e.g. keeping a BOM if it had one)
+    private Encoding _encoding = DefaultEncoding;
+
+    public MainViewModel(FormatRegistry formatRegistry, IDialogService dialogService, string initialText = DefaultInputText)
     {
+        _formatRegistry = formatRegistry;
+        _dialogs = dialogService;
         Formats = formatRegistry.Formats;
         if (Formats.Count == 0)
         {
             throw new ArgumentException("The format registry has no formats in it.", nameof(formatRegistry));
         }
+
+        NewCommand = new RelayCommand(New);
+        OpenCommand = new RelayCommand(Open);
+        SaveCommand = new RelayCommand(() => Save());
+        SaveAsCommand = new RelayCommand(() => SaveAs());
 
         // The fields are set directly, not through the properties, so the initial text is parsed once (below) rather than once per property
         _selectedFormat = Formats[0];
@@ -31,6 +50,14 @@ public class MainViewModel : ObservableObject
     }
 
     public IReadOnlyList<PlainTextFormat> Formats { get; }
+
+    public ICommand NewCommand { get; }
+
+    public ICommand OpenCommand { get; }
+
+    public ICommand SaveCommand { get; }
+
+    public ICommand SaveAsCommand { get; }
 
     public PlainTextFormat SelectedFormat
     {
@@ -59,10 +86,44 @@ public class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _inputText, value ?? string.Empty))
             {
+                // Changing the format doesn't count as a change to the document (only the text is saved), but changing the text does
+                IsDirty = true;
                 Refresh();
             }
         }
     }
+
+    // The file the text came from or was last saved to. Null for a document that has never been saved
+    public string? FilePath
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(DocumentName));
+                OnPropertyChanged(nameof(WindowTitle));
+            }
+        }
+    }
+
+    // True when the text has changed since it was opened or last saved
+    public bool IsDirty
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(WindowTitle));
+            }
+        }
+    }
+
+    public string DocumentName => FilePath is null ? UntitledDocumentName : Path.GetFileName(FilePath);
+
+    // The usual Windows convention: "file.json* - App", where the * means there are unsaved changes
+    public string WindowTitle => $"{DocumentName}{(IsDirty ? "*" : string.Empty)} - {AppName}";
 
     // "field" (C# 14) is the compiler-generated backing field, so these properties don't each need a private field declared alongside them
     public string StatusText { get; private set => SetProperty(ref field, value); } = string.Empty;
@@ -83,7 +144,7 @@ public class MainViewModel : ObservableObject
         {
             if (SetProperty(ref field, value))
             {
-                // These two are calculated from ActivePreview, so they change whenever it does
+                // These are calculated from ActivePreview, so they change whenever it does
                 OnPropertyChanged(nameof(IsTreePreviewVisible));
                 OnPropertyChanged(nameof(IsMarkdownPreviewVisible));
                 OnPropertyChanged(nameof(IsTablePreviewVisible));
@@ -96,6 +157,119 @@ public class MainViewModel : ObservableObject
     public bool IsMarkdownPreviewVisible => ActivePreview == PreviewKind.Markdown;
 
     public bool IsTablePreviewVisible => ActivePreview == PreviewKind.Table;
+
+    /// <summary>
+    /// Called by the window when it's about to close. Returns false if the window should stay open
+    /// (the user cancelled, or chose to save and then cancelled the save or the save failed).
+    /// </summary>
+    public bool ConfirmCanClose() => ConfirmCanDiscardChanges();
+
+    private void New()
+    {
+        if (!ConfirmCanDiscardChanges())
+        {
+            return;
+        }
+
+        _encoding = DefaultEncoding;
+        LoadDocument(string.Empty, _selectedFormat, filePath: null);
+    }
+
+    private void Open()
+    {
+        if (!ConfirmCanDiscardChanges())
+        {
+            return;
+        }
+
+        var path = _dialogs.ShowOpenDialog(Formats);
+        if (path is null)
+        {
+            return;
+        }
+
+        string text;
+        Encoding encoding;
+        try
+        {
+            // detectEncodingFromByteOrderMarks: a file starting with a BOM is read in the encoding the BOM names (UTF-8, UTF-16...).
+            // Without a BOM, the file is read as UTF-8, which also covers plain ASCII
+            using var reader = new StreamReader(path, DefaultEncoding, detectEncodingFromByteOrderMarks: true);
+            text = reader.ReadToEnd();
+            // After reading, CurrentEncoding is whatever the reader settled on, which is what Save should write back
+            encoding = reader.CurrentEncoding;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _dialogs.ShowError($"Couldn't open {Path.GetFileName(path)}: {ex.Message}");
+            return;
+        }
+
+        _encoding = encoding;
+        // The extension picks the format. An extension the registry doesn't know (e.g. .txt) keeps the current format
+        LoadDocument(text, _formatRegistry.FindByFilePath(path) ?? _selectedFormat, path);
+    }
+
+    // Returns true if the file was saved
+    private bool Save() => FilePath is null ? SaveAs() : WriteFile(FilePath);
+
+    // Returns true if the file was saved
+    private bool SaveAs()
+    {
+        var suggestedFileName = FilePath is null ? UntitledDocumentName : Path.GetFileName(FilePath);
+        var path = _dialogs.ShowSaveDialog(Formats, _selectedFormat, suggestedFileName);
+        return path is not null && WriteFile(path);
+    }
+
+    private bool WriteFile(string path)
+    {
+        try
+        {
+            // The text is written exactly as it is in the editor, including its line endings
+            File.WriteAllText(path, _inputText, _encoding);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _dialogs.ShowError($"Couldn't save {Path.GetFileName(path)}: {ex.Message}");
+            return false;
+        }
+
+        FilePath = path;
+        IsDirty = false;
+        return true;
+    }
+
+    // Before anything replaces the current text: if it has unsaved changes, ask whether to save them first.
+    // Returns true if it's fine to go ahead
+    private bool ConfirmCanDiscardChanges()
+    {
+        if (!IsDirty)
+        {
+            return true;
+        }
+
+        return _dialogs.AskAboutUnsavedChanges(DocumentName) switch
+        {
+            UnsavedChangesChoice.Save => Save(),
+            UnsavedChangesChoice.Discard => true,
+            _ => false
+        };
+    }
+
+    // Replaces the whole document: text, format and file. The fields are set directly and the notifications raised by hand,
+    // so the text is parsed once and the document isn't marked as changed (InputText's setter would do both)
+    private void LoadDocument(string text, PlainTextFormat format, string? filePath)
+    {
+        _inputText = text;
+        _selectedFormat = format;
+        OnPropertyChanged(nameof(InputText));
+        OnPropertyChanged(nameof(SelectedFormat));
+
+        FilePath = filePath;
+        IsDirty = false;
+        ClearPreviews();
+        Refresh();
+    }
 
     private void Refresh()
     {
