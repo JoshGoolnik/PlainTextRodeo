@@ -26,11 +26,10 @@
         </Grid.RowDefinitions>
         <ComboBox Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                   ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" DisplayMemberPath="Name" />
-        <!-- UpdateSourceTrigger=PropertyChanged pushes every keystroke to the view model. The default for a TextBox is only when it loses focus -->
-        <TextBox AcceptsReturn="True" Grid.Row="1"
-                 Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
-                 FontSize="14" FontFamily="Consolas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" 
-                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+        <!-- The source editor. Its Text pushes every change to the view model, and ErrorLineNumber marks the line the parser complained about -->
+        <controls:SourceEditor Grid.Row="1"
+                               Text="{Binding InputText}"
+                               ErrorLineNumber="{Binding ErrorLineNumber}" />
         <GridSplitter Grid.Column="0" Grid.Row="1" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Background="Gray" />
         <TreeView Grid.Column="1" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                   ItemsSource="{Binding TreeNodes}"
