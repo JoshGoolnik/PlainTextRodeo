@@ -24,6 +24,10 @@
          LogicalName fixes the resource name, so FormatHighlighting.cs doesn't depend on folder names or the default namespace -->
     <None Remove="Highlighting\*.xshd" />
     <EmbeddedResource Include="Highlighting\*.xshd" LogicalName="Rodeo.Highlighting.%(Filename)%(Extension)" />
+    <!-- Scripts for the Markdown preview, built in the same way. WithCulture="false" because a name like "x.min.js" could be taken
+         for a translation of x.js: "min" is the language code for Minangkabau -->
+    <None Remove="Preview\*.js" />
+    <EmbeddedResource Include="Preview\*.js" LogicalName="Rodeo.Preview.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
 </Project>

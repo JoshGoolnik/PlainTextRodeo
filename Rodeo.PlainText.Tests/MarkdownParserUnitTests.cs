@@ -120,4 +120,13 @@ public class MarkdownParserUnitTests
         Assert.Null(result.Message);
         Assert.Null(result.LineNumber);
     }
+
+    [Fact]
+    public void TestMarkdownParser_MermaidBlock_ReturnsElementThatThePreviewLooksFor()
+    {
+        // Act
+        var result = Assert.IsType<MarkdownResult>(new MarkdownParser().Parse("```mermaid\ngraph TD\n  A --> B\n```"));
+        // Assert (the preview only loads Mermaid if it finds exactly this, so a Markdig update that changed it would stop diagrams from being drawn)
+        Assert.Contains("<pre class=\"mermaid\"", result.Html);
+    }
 }
