@@ -16,9 +16,12 @@ public class MainViewModel : ObservableObject
     public const string DefaultInputText = "Hello, World!";
     public const string ValidInputMessage = "Valid Input :)";
     public const string NothingToDisplayMessage = "Nothing to display.";
+    public const string NothingToBeautifyMessage = "Nothing to beautify.";
+    public const string CannotBeautifyMessage = "Fix this error before beautifying. ";
 
     private readonly FormatRegistry _formatRegistry;
     private readonly IDialogService _dialogs;
+    private readonly RelayCommand _beautifyCommand;
     private PlainTextFormat _selectedFormat;
     private string _inputText;
 
@@ -39,6 +42,7 @@ public class MainViewModel : ObservableObject
         OpenCommand = new RelayCommand(Open);
         SaveCommand = new RelayCommand(() => Save());
         SaveAsCommand = new RelayCommand(() => SaveAs());
+        _beautifyCommand = new RelayCommand(Beautify, () => _selectedFormat?.Beautifier is not null);
 
         // The fields are set directly, not through the properties, so the initial text is parsed once (below) rather than once per property
         _selectedFormat = Formats[0];
@@ -56,6 +60,9 @@ public class MainViewModel : ObservableObject
 
     public ICommand SaveAsCommand { get; }
 
+    // Only available when the selected format has a beautifier
+    public ICommand BeautifyCommand => _beautifyCommand;
+
     public PlainTextFormat SelectedFormat
     {
         get => _selectedFormat;
@@ -72,9 +79,14 @@ public class MainViewModel : ObservableObject
                 // A preview left over from the previous format would be misleading (e.g. a JSON tree sitting under an XML error), so start clean
                 ClearPreviews();
                 Refresh();
+                _beautifyCommand.RaiseCanExecuteChanged();
             }
         }
     }
+
+    // Goes up by one each time a different document replaces the current one (New or Open), as opposed to the current one being edited.
+    // The editor uses it to forget the undo history, so undo can't bring back the previous document's text
+    public int DocumentNumber { get; private set => SetProperty(ref field, value); }
 
     public string InputText
     {
@@ -202,6 +214,31 @@ public class MainViewModel : ObservableObject
         LoadDocument(text, _formatRegistry.FindByFilePath(path) ?? _selectedFormat, path);
     }
 
+    // Tidies up the source text. It goes through InputText like any other edit, so it marks the document as changed and can be undone
+    private void Beautify()
+    {
+        if (_selectedFormat.Beautifier is not { } beautifier)
+        {
+            return;
+        }
+
+        var tidied = beautifier.Beautify(_inputText);
+        if (tidied is null)
+        {
+            // Refresh puts the error itself in the status bar, then this explains why nothing happened
+            Refresh();
+            StatusText = CannotBeautifyMessage + StatusText;
+        }
+        else if (tidied == _inputText)
+        {
+            StatusText = NothingToBeautifyMessage;
+        }
+        else
+        {
+            InputText = tidied;
+        }
+    }
+
     // Returns true if the file was saved
     private bool Save() => FilePath is null ? SaveAs() : WriteFile(FilePath);
 
@@ -259,6 +296,9 @@ public class MainViewModel : ObservableObject
         _selectedFormat = format;
         OnPropertyChanged(nameof(InputText));
         OnPropertyChanged(nameof(SelectedFormat));
+        _beautifyCommand.RaiseCanExecuteChanged();
+        // After InputText, so the editor already has the new text when it clears the undo history
+        DocumentNumber++;
 
         FilePath = filePath;
         IsDirty = false;

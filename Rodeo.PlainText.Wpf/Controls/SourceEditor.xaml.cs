@@ -23,6 +23,10 @@ public partial class SourceEditor : UserControl
             DefaultUpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
         });
 
+    // Changes when a different document replaces the current one, which is when the undo history has to go
+    public static readonly DependencyProperty DocumentNumberProperty = DependencyProperty.Register(
+        nameof(DocumentNumber), typeof(int), typeof(SourceEditor), new PropertyMetadata(0, OnDocumentNumberChanged));
+
     // The name of the selected format (e.g. "JSON"), which picks the syntax colouring
     public static readonly DependencyProperty FormatNameProperty = DependencyProperty.Register(
         nameof(FormatName), typeof(string), typeof(SourceEditor), new PropertyMetadata(null, OnFormatNameChanged));
@@ -53,6 +57,12 @@ public partial class SourceEditor : UserControl
     {
         get => (string)GetValue(TextProperty);
         set => SetValue(TextProperty, value);
+    }
+
+    public int DocumentNumber
+    {
+        get => (int)GetValue(DocumentNumberProperty);
+        set => SetValue(DocumentNumberProperty, value);
     }
 
     public string? FormatName
@@ -126,13 +136,39 @@ public partial class SourceEditor : UserControl
             return;
         }
 
-        // The change came from outside (the view model's initial text now, or opening a file later), so put it into the editor.
-        // Setting the editor's Text replaces the whole document and clears undo, which is right for a new document but not for typing
+        // The change came from outside: a file being opened, or the text being beautified
         var newText = (string?)e.NewValue ?? string.Empty;
         if (editor.textEditor.Text != newText)
         {
-            editor.textEditor.Text = newText;
+            editor.ReplaceText(newText);
         }
+    }
+
+    private void ReplaceText(string newText)
+    {
+        if (!IsLoaded)
+        {
+            // The initial text, set before the editor is on screen. Setting Text also clears the undo history, so undo can't remove it
+            textEditor.Text = newText;
+            return;
+        }
+
+        // Going through Document rather than Text keeps the undo history, so beautifying can be undone. New documents clear it in OnDocumentNumberChanged
+        var caret = textEditor.TextArea.Caret.Location;
+        var document = textEditor.Document;
+        document.Replace(0, document.TextLength, newText);
+
+        // The old caret position means nothing in the new text, so go back to the same line and column, or as near as the new text allows
+        var line = document.GetLineByNumber(Math.Min(caret.Line, document.LineCount));
+        textEditor.CaretOffset = line.Offset + Math.Min(caret.Column - 1, line.Length);
+    }
+
+    private static void OnDocumentNumberChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var editor = (SourceEditor)sender;
+        editor.textEditor.Document.UndoStack.ClearAll();
+        editor.textEditor.CaretOffset = 0;
+        editor.textEditor.ScrollToHome();
     }
 
     private static void OnFormatNameChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)

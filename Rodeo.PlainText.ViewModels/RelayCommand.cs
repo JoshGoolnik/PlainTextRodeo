@@ -6,13 +6,15 @@ namespace Rodeo.PlainText.ViewModels;
 /// A command that runs an action. Menu items and key bindings in WPF bind to ICommand properties, and this is the smallest useful ICommand.
 /// (ICommand lives in System.Windows.Input, but in plain .NET rather than WPF, so the view model project can still use it.)
 /// </summary>
-public sealed class RelayCommand(Action execute) : ICommand
+public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
 {
-    // These commands can always run, so CanExecute never changes and nothing ever needs to subscribe.
-    // The empty add/remove stops the compiler warning that the event is never used
-    public event EventHandler? CanExecuteChanged { add { } remove { } }
+    // WPF listens to this, and asks CanExecute again when it's raised. A menu item greys itself out when the answer is false
+    public event EventHandler? CanExecuteChanged;
 
-    public bool CanExecute(object? parameter) => true;
+    public bool CanExecute(object? parameter) => canExecute is null || canExecute();
 
     public void Execute(object? parameter) => execute();
+
+    // Call this when something that canExecute depends on has changed
+    public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
