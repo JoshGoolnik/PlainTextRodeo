@@ -7,6 +7,16 @@ namespace Rodeo.PlainText.Core.Yaml;
 
 public class YamlParser : IPlainTextDataParser
 {
+    // Aliases to lists of aliases can multiply up, so that a few lines turn into billions of values and use up all the memory. XmlParser has a similar limit
+    private const int MaxNodes = 1_000_000;
+
+    // Where we've got to in the document being parsed. Ancestors holds the nodes we're currently inside
+    private sealed class Progress
+    {
+        public List<YamlNode> Ancestors { get; } = [];
+        public int NodeCount { get; set; }
+    }
+
     public ParseResult Parse(string yaml)
     {
         if (string.IsNullOrWhiteSpace(yaml))
@@ -29,7 +39,7 @@ public class YamlParser : IPlainTextDataParser
                 }
 
                 var rootNode = yamlStream.Documents[0].RootNode;
-                var dataNode = ParseElement(rootNode, null, []);
+                var dataNode = ParseElement(rootNode, null, new Progress());
                 return new TreeResult { Node = dataNode };
             }
             // We have two catches here, for two different issues - first if there's a normal YamlException...
@@ -45,23 +55,29 @@ public class YamlParser : IPlainTextDataParser
         }
     }
 
-    // ancestors holds the nodes we're currently inside. An alias can point back at one of them (e.g. "&a [*a]", a list that contains itself).
+    // An alias can point back at one of them (e.g. "&a [*a]", a list that contains itself).
     // Following that would never end, and running out of stack closes the whole app: .NET doesn't let a catch block handle it
-    private DataNode ParseElement(YamlNode node, string? name, List<YamlNode> ancestors)
+    private DataNode ParseElement(YamlNode node, string? name, Progress progress)
     {
         // Compared by reference, because comparing two YAML nodes by value would follow the same loop
-        if (ancestors.Any(ancestor => ReferenceEquals(ancestor, node)))
+        if (progress.Ancestors.Any(ancestor => ReferenceEquals(ancestor, node)))
         {
             throw new YamlException(node.Start, node.End, "This contains itself, through an alias (*) that points back at it.");
         }
 
-        ancestors.Add(node);
-        var dataNode = ParseNode(node, name, ancestors);
-        ancestors.RemoveAt(ancestors.Count - 1);
+        // Each use of an alias adds another copy of what it points at to the tree
+        if (++progress.NodeCount > MaxNodes)
+        {
+            throw new YamlException(node.Start, node.End, $"The aliases (*) in this expand to more than {MaxNodes:N0} values.");
+        }
+
+        progress.Ancestors.Add(node);
+        var dataNode = ParseNode(node, name, progress);
+        progress.Ancestors.RemoveAt(progress.Ancestors.Count - 1);
         return dataNode;
     }
 
-    private DataNode ParseNode(YamlNode node, string? name, List<YamlNode> ancestors)
+    private DataNode ParseNode(YamlNode node, string? name, Progress progress)
     {
         switch (node.NodeType)
         {
@@ -70,7 +86,7 @@ public class YamlParser : IPlainTextDataParser
                 List<DataNode> mappingChildren = new List<DataNode>();
                 foreach (var entry in mappingNode.Children)
                 {
-                    var childNode = ParseElement(entry.Value, entry.Key.ToString(), ancestors);
+                    var childNode = ParseElement(entry.Value, entry.Key.ToString(), progress);
                     mappingChildren.Add(childNode);
                 }
                 return new DataNode
@@ -84,7 +100,7 @@ public class YamlParser : IPlainTextDataParser
                 List<DataNode> sequenceChildren = new List<DataNode>();
                 foreach (var item in sequenceNode.Children)
                 {
-                    var childNode = ParseElement(item, null, ancestors);
+                    var childNode = ParseElement(item, null, progress);
                     sequenceChildren.Add(childNode);
                 }
                 return new DataNode
