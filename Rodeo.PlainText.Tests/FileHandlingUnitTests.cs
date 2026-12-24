@@ -180,6 +180,71 @@ public class FileHandlingUnitTests : IDisposable
     }
 
     [Fact]
+    public void TestFileHandling_Windows1252File_KeepsAccentsAndEncodingWhenSaved()
+    {
+        // Arrange (0xEB is "ë" in Windows-1252, but on its own it isn't valid UTF-8)
+        File.WriteAllBytes(FilePath("names.csv"), [.. "name\nZo"u8, 0xEB]);
+        _dialogs.OpenPath = FilePath("names.csv");
+        var viewModel = CreateViewModel();
+        // Act
+        viewModel.OpenCommand.Execute(null);
+        var openedText = viewModel.InputText;
+        viewModel.InputText = openedText + "!";
+        viewModel.SaveCommand.Execute(null);
+        // Assert
+        Assert.Equal("name\nZo\u00EB", openedText);
+        Assert.Equal([.. "name\nZo"u8, 0xEB, (byte)'!'], File.ReadAllBytes(FilePath("names.csv")));
+    }
+
+    [Fact]
+    public void TestFileHandling_Utf8FileWithoutByteOrderMark_KeepsAccentsAndEncodingWhenSaved()
+    {
+        // Arrange (in UTF-8, "ë" is the two bytes 0xC3 0xAB)
+        File.WriteAllBytes(FilePath("names.csv"), [.. "name\nZo"u8, 0xC3, 0xAB]);
+        _dialogs.OpenPath = FilePath("names.csv");
+        var viewModel = CreateViewModel();
+        // Act
+        viewModel.OpenCommand.Execute(null);
+        var openedText = viewModel.InputText;
+        viewModel.InputText = openedText + "!";
+        viewModel.SaveCommand.Execute(null);
+        // Assert
+        Assert.Equal("name\nZo\u00EB", openedText);
+        Assert.Equal([.. "name\nZo"u8, 0xC3, 0xAB, (byte)'!'], File.ReadAllBytes(FilePath("names.csv")));
+    }
+
+    [Fact]
+    public void TestFileHandling_FileThatIsNotUtf8_SavesEveryByteUnchanged()
+    {
+        // Arrange (every possible byte except the line endings, so nothing is lost even if Windows-1252 is the wrong guess)
+        var bytes = Enumerable.Range(0, 256).Select(value => (byte)value).Where(value => value is not (0x0A or 0x0D)).ToArray();
+        File.WriteAllBytes(FilePath("bytes.csv"), bytes);
+        _dialogs.OpenPath = FilePath("bytes.csv");
+        var viewModel = CreateViewModel();
+        // Act
+        viewModel.OpenCommand.Execute(null);
+        viewModel.SaveCommand.Execute(null);
+        // Assert
+        Assert.Equal(bytes, File.ReadAllBytes(FilePath("bytes.csv")));
+    }
+
+    [Fact]
+    public void TestFileHandling_CharacterNotInWindows1252_SavesAsUtf8()
+    {
+        // Arrange
+        File.WriteAllBytes(FilePath("names.csv"), [.. "name\nZo"u8, 0xEB]);
+        _dialogs.OpenPath = FilePath("names.csv");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        // Act (U+2192 is a right arrow, which Windows-1252 doesn't have)
+        viewModel.InputText = "name\nZo\u00EB\u2192";
+        viewModel.SaveCommand.Execute(null);
+        // Assert
+        Assert.Equal([.. "name\nZo"u8, 0xC3, 0xAB, 0xE2, 0x86, 0x92], File.ReadAllBytes(FilePath("names.csv")));
+        Assert.False(viewModel.IsDirty);
+    }
+
+    [Fact]
     public void TestFileHandling_OpenWithUnsavedChangesAndCancel_DoesNotOpen()
     {
         // Arrange

@@ -17,16 +17,13 @@ public class MainViewModel : ObservableObject
     public const string ValidInputMessage = "Valid Input :)";
     public const string NothingToDisplayMessage = "Nothing to display.";
 
-    // UTF-8 without a byte order mark (BOM): the usual choice for plain text files, and what new files are saved as
-    private static readonly Encoding DefaultEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
     private readonly FormatRegistry _formatRegistry;
     private readonly IDialogService _dialogs;
     private PlainTextFormat _selectedFormat;
     private string _inputText;
 
     // The encoding the current file was read with, so saving writes it back the same way (e.g. keeping a BOM if it had one)
-    private Encoding _encoding = DefaultEncoding;
+    private Encoding _encoding = TextFileEncoding.Default;
 
     public MainViewModel(FormatRegistry formatRegistry, IDialogService dialogService, string initialText = DefaultInputText)
     {
@@ -171,7 +168,7 @@ public class MainViewModel : ObservableObject
             return;
         }
 
-        _encoding = DefaultEncoding;
+        _encoding = TextFileEncoding.Default;
         LoadDocument(string.Empty, _selectedFormat, filePath: null);
     }
 
@@ -192,12 +189,7 @@ public class MainViewModel : ObservableObject
         Encoding encoding;
         try
         {
-            // detectEncodingFromByteOrderMarks: a file starting with a BOM is read in the encoding the BOM names (UTF-8, UTF-16...).
-            // Without a BOM, the file is read as UTF-8, which also covers plain ASCII
-            using var reader = new StreamReader(path, DefaultEncoding, detectEncodingFromByteOrderMarks: true);
-            text = reader.ReadToEnd();
-            // After reading, CurrentEncoding is whatever the reader settled on, which is what Save should write back
-            encoding = reader.CurrentEncoding;
+            (text, encoding) = TextFileEncoding.ReadFile(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -223,10 +215,12 @@ public class MainViewModel : ObservableObject
 
     private bool WriteFile(string path)
     {
+        // Chosen before the file is touched, because WriteAllText empties the file before it starts writing
+        var encoding = TextFileEncoding.ChooseForSaving(_inputText, _encoding);
         try
         {
             // The text is written exactly as it is in the editor, including its line endings
-            File.WriteAllText(path, _inputText, _encoding);
+            File.WriteAllText(path, _inputText, encoding);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -234,6 +228,7 @@ public class MainViewModel : ObservableObject
             return false;
         }
 
+        _encoding = encoding;
         FilePath = path;
         IsDirty = false;
         return true;
