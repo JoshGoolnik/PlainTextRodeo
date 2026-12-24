@@ -38,17 +38,17 @@ public class FileHandlingUnitTests : IDisposable
     }
 
     [Fact]
-    public void TestFileHandling_OpenUnknownExtension_KeepsCurrentFormat()
+    public void TestFileHandling_OpenUnknownExtensionWithUnclearText_KeepsCurrentFormat()
     {
         // Arrange
-        File.WriteAllText(FilePath("notes.txt"), "{\"a\":1}");
+        File.WriteAllText(FilePath("notes.txt"), "Buy some milk");
         _dialogs.OpenPath = FilePath("notes.txt");
         var viewModel = CreateViewModel();
         // Act
         viewModel.OpenCommand.Execute(null);
         // Assert
         Assert.Equal("JSON", viewModel.SelectedFormat.Name);
-        Assert.Equal("{\"a\":1}", viewModel.InputText);
+        Assert.Equal("Buy some milk", viewModel.InputText);
     }
 
     [Fact]
@@ -260,6 +260,41 @@ public class FileHandlingUnitTests : IDisposable
         Assert.Equal("people.md", _dialogs.LastSuggestedFileName);
         Assert.Equal("a,b\n1,2", File.ReadAllText(FilePath("people.csv")));
         Assert.Equal("|a  |b  |\n|---|---|\n|1  |2  |", File.ReadAllText(FilePath("people.md")));
+    }
+
+    [Theory]
+    // An extension the app doesn't know, so the text decides
+    [InlineData("data.txt", "a: 1\nb: 2", "YAML")]
+    // The extension wins, even if the text looks like something else
+    [InlineData("data.csv", "a: 1\nb: 2", "CSV")]
+    // Neither helps, so the format stays as it was
+    [InlineData("data.txt", "Hello", "JSON")]
+    public void TestFileHandling_Open_DetectsFormatOnlyForUnknownExtensions(string fileName, string text, string expectedFormat)
+    {
+        // Arrange
+        File.WriteAllText(FilePath(fileName), text);
+        _dialogs.OpenPath = FilePath(fileName);
+        var viewModel = CreateViewModel();
+        // Act
+        viewModel.OpenCommand.Execute(null);
+        // Assert
+        Assert.Equal(expectedFormat, viewModel.SelectedFormat.Name);
+        Assert.False(viewModel.IsDirty);
+    }
+
+    [Fact]
+    public void TestFileHandling_PasteOverOpenedFile_KeepsItsFormat()
+    {
+        // Arrange
+        File.WriteAllText(FilePath("data.json"), "{}");
+        _dialogs.OpenPath = FilePath("data.json");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        viewModel.InputText = "a: 1\nb: 2";
+        // Act
+        viewModel.DetectFormatCommand.Execute(null);
+        // Assert
+        Assert.Equal("JSON", viewModel.SelectedFormat.Name);
     }
 
     [Fact]

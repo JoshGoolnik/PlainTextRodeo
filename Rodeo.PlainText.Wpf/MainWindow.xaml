@@ -65,6 +65,7 @@
                                Text="{Binding InputText}"
                                DocumentNumber="{Binding DocumentNumber}"
                                FormatName="{Binding SelectedFormat.Name}"
+                               DocumentPastedCommand="{Binding DetectFormatCommand}"
                                ErrorLineNumber="{Binding ErrorLineNumber}" />
         <GridSplitter Grid.Column="0" Grid.Row="1" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Background="Gray" />
         <TreeView Grid.Column="1" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"

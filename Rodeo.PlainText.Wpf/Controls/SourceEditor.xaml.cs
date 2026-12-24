@@ -34,6 +34,10 @@ public partial class SourceEditor : UserControl
     public static readonly DependencyProperty ErrorLineNumberProperty = DependencyProperty.Register(
         nameof(ErrorLineNumber), typeof(long?), typeof(SourceEditor), new PropertyMetadata(null, OnErrorLineNumberChanged));
 
+    // Run when pasted text has replaced everything in the editor (or gone into an empty one)
+    public static readonly DependencyProperty DocumentPastedCommandProperty = DependencyProperty.Register(
+        nameof(DocumentPastedCommand), typeof(ICommand), typeof(SourceEditor));
+
     private readonly ErrorLineRenderer _errorLineRenderer = new();
 
     // True while a change typed into the editor is being copied out to Text, so OnTextChanged doesn't copy it straight back in
@@ -50,6 +54,7 @@ public partial class SourceEditor : UserControl
         textEditor.TextArea.TextView.BackgroundRenderers.Add(_errorLineRenderer);
         textEditor.TextChanged += TextEditor_TextChanged;
         textEditor.TextArea.TextEntering += TextArea_TextEntering;
+        DataObject.AddPastingHandler(textEditor.TextArea, TextArea_Pasting);
         textEditor.TextArea.TextEntered += TextArea_TextEntered;
     }
 
@@ -71,6 +76,12 @@ public partial class SourceEditor : UserControl
         set => SetValue(FormatNameProperty, value);
     }
 
+    public ICommand? DocumentPastedCommand
+    {
+        get => (ICommand?)GetValue(DocumentPastedCommandProperty);
+        set => SetValue(DocumentPastedCommandProperty, value);
+    }
+
     public long? ErrorLineNumber
     {
         get => (long?)GetValue(ErrorLineNumberProperty);
@@ -88,6 +99,16 @@ public partial class SourceEditor : UserControl
         finally
         {
             _isCopyingEditorText = false;
+        }
+    }
+
+    // Raised just before text is pasted. Pasting into the middle of something says nothing about the format of the whole text, so only a full replacement counts
+    private void TextArea_Pasting(object sender, DataObjectPastingEventArgs e)
+    {
+        if (textEditor.SelectionLength == textEditor.Document.TextLength)
+        {
+            // BeginInvoke queues this up to run once the paste has finished, by which time Text has the new text in it
+            Dispatcher.BeginInvoke(() => DocumentPastedCommand?.Execute(null));
         }
     }
 

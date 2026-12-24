@@ -236,4 +236,16 @@ public class YamlParserUnitTests
         Assert.Null(result.Message);
         Assert.Equal(3, result.Node?.Children.Count);
     }
+
+    [Fact]
+    public void TestYamlParser_AliasesThatMultiplyUp_ReturnsMessage()
+    {
+        // Arrange (each line is a list of ten copies of the line before, so the last one would be ten billion values)
+        var yaml = "a0: &a0 x\n" + string.Join("\n", Enumerable.Range(1, 10)
+            .Select(level => $"a{level}: &a{level} [{string.Join(", ", Enumerable.Repeat($"*a{level - 1}", 10))}]"));
+        // Act
+        var result = new YamlParser().Parse(yaml);
+        // Assert
+        Assert.Contains("expand to more than", result.Message);
+    }
 }
