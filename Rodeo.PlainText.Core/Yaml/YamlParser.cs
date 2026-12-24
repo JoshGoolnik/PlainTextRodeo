@@ -29,7 +29,7 @@ public class YamlParser : IPlainTextDataParser
                 }
 
                 var rootNode = yamlStream.Documents[0].RootNode;
-                var dataNode = ParseElement(rootNode, null);
+                var dataNode = ParseElement(rootNode, null, []);
                 return new TreeResult { Node = dataNode };
             }
             // We have two catches here, for two different issues - first if there's a normal YamlException...
@@ -44,7 +44,24 @@ public class YamlParser : IPlainTextDataParser
             }
         }
     }
-    private DataNode ParseElement(YamlNode node, string? name)
+
+    // ancestors holds the nodes we're currently inside. An alias can point back at one of them (e.g. "&a [*a]", a list that contains itself).
+    // Following that would never end, and running out of stack closes the whole app: .NET doesn't let a catch block handle it
+    private DataNode ParseElement(YamlNode node, string? name, List<YamlNode> ancestors)
+    {
+        // Compared by reference, because comparing two YAML nodes by value would follow the same loop
+        if (ancestors.Any(ancestor => ReferenceEquals(ancestor, node)))
+        {
+            throw new YamlException(node.Start, node.End, "This contains itself, through an alias (*) that points back at it.");
+        }
+
+        ancestors.Add(node);
+        var dataNode = ParseNode(node, name, ancestors);
+        ancestors.RemoveAt(ancestors.Count - 1);
+        return dataNode;
+    }
+
+    private DataNode ParseNode(YamlNode node, string? name, List<YamlNode> ancestors)
     {
         switch (node.NodeType)
         {
@@ -53,7 +70,7 @@ public class YamlParser : IPlainTextDataParser
                 List<DataNode> mappingChildren = new List<DataNode>();
                 foreach (var entry in mappingNode.Children)
                 {
-                    var childNode = ParseElement(entry.Value, entry.Key.ToString());
+                    var childNode = ParseElement(entry.Value, entry.Key.ToString(), ancestors);
                     mappingChildren.Add(childNode);
                 }
                 return new DataNode
@@ -67,7 +84,7 @@ public class YamlParser : IPlainTextDataParser
                 List<DataNode> sequenceChildren = new List<DataNode>();
                 foreach (var item in sequenceNode.Children)
                 {
-                    var childNode = ParseElement(item, null);
+                    var childNode = ParseElement(item, null, ancestors);
                     sequenceChildren.Add(childNode);
                 }
                 return new DataNode

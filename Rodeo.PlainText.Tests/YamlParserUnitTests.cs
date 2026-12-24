@@ -215,4 +215,25 @@ public class YamlParserUnitTests
         Assert.Null(result.Message);
         Assert.Null(result.LineNumber);
     }
+
+    [Theory]
+    [InlineData("&a [*a]")]
+    [InlineData("top:\n  &a {b: [*a]}")]
+    public void TestYamlParser_AliasToItsOwnParent_ReturnsMessage(string yaml)
+    {
+        // Act
+        var result = new YamlParser().Parse(yaml);
+        // Assert
+        Assert.Contains("contains itself", result.Message);
+    }
+
+    [Fact]
+    public void TestYamlParser_AliasUsedTwice_IsNotMistakenForALoop()
+    {
+        // Act
+        var result = Assert.IsType<TreeResult>(new YamlParser().Parse("a: &x [1]\nb: *x\nc: *x"));
+        // Assert
+        Assert.Null(result.Message);
+        Assert.Equal(3, result.Node?.Children.Count);
+    }
 }
