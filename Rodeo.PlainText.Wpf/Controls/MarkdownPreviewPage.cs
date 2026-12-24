@@ -1,16 +1,28 @@
-﻿using System.Net;
-
-namespace Rodeo.PlainText.Wpf.Controls;
+﻿namespace Rodeo.PlainText.Wpf.Controls;
 
 /// <summary>
 /// Wraps the HTML fragment from the Markdown parser in a complete page, with styling and a content security policy, ready for WebView2.
 /// </summary>
+/// <remarks>
+/// The page needs an address so that it can load the diagram scripts. Nothing is really on the network there: MarkdownPreview answers every request itself.
+/// 0.0.0.1 can never be a real website, and it's what Microsoft's own BlazorWebView uses for the same job.
+/// </remarks>
 public static class MarkdownPreviewPage
 {
-    // The Content Security Policy is the second lock on the door (scripts are already switched off in the WebView2 settings).
-    // default-src 'none' blocks everything that isn't listed: scripts, iframes, external stylesheets, fonts and so on.
-    // Images are allowed from https and data: URIs so that ![pictures](https://...) still show, and inline styles are allowed for the <style> block below.
-    private const string ContentSecurityPolicy = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'";
+    public const string Origin = "https://0.0.0.1";
+    public const string Address = Origin + "/preview";
+    public const string MermaidScriptPath = "/mermaid.min.js";
+    public const string DiagramsScriptPath = "/diagrams.js";
+
+    // The Content Security Policy says what the page is allowed to load. Markdown can contain raw HTML, including <script> tags, and people paste it from anywhere.
+    // default-src 'none' blocks everything that isn't listed: iframes, external stylesheets, fonts and so on.
+    // The only scripts allowed are our own two files, by exact address, so a script in the Markdown itself never runs.
+    // For a page with no diagrams there's a second lock: MarkdownPreview switches scripts off completely.
+    // Images are allowed from https and data: URIs so that ![pictures](https://...) still show. Inline styles are for the <style> block below, and Mermaid's.
+    // base-uri and form-action aren't covered by default-src, so they're blocked separately
+    public const string ContentSecurityPolicy =
+        $"default-src 'none'; script-src {Origin}{MermaidScriptPath} {Origin}{DiagramsScriptPath}; "
+        + "img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
     // A plain, GitHub-like look. Kept deliberately small: it's a preview, not a theme
     private const string Styles = """
@@ -31,19 +43,34 @@ public static class MarkdownPreviewPage
         img { max-width: 100%; }
         hr { border: none; border-top: 1px solid #d1d9e0; }
         ul.contains-task-list { list-style: none; padding-left: 1.2em; }
+        .diagram { margin: 1em 0; text-align: center; }
+        .diagram svg { max-width: 100%; height: auto; }
+        .diagram-error { margin: 1em 0 0.5em; padding: 8px 12px; color: #82071e; background: #ffebe9; border-radius: 6px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; white-space: pre-wrap; }
         """;
+
+    // Looks for what Markdig writes for a ```mermaid block. A mention of it in ordinary text doesn't match, because the quotes are escaped there
+    public static bool HasDiagram(string? bodyHtml) =>
+        bodyHtml?.Contains("<pre class=\"mermaid\"", StringComparison.OrdinalIgnoreCase) == true;
 
     public static string Build(string? bodyHtml)
     {
+        // In the head, because an unclosed comment in the Markdown would swallow anything after it. "defer" makes them wait for the rest of the page
+        var scripts = HasDiagram(bodyHtml)
+            ? $"""
+                <script defer src="{MermaidScriptPath}"></script>
+                <script defer src="{DiagramsScriptPath}"></script>
+                """
+            : string.Empty;
+
         return $"""
             <!DOCTYPE html>
             <html>
             <head>
             <meta charset="utf-8">
-            <meta http-equiv="Content-Security-Policy" content="{WebUtility.HtmlEncode(ContentSecurityPolicy)}">
             <style>
             {Styles}
             </style>
+            {scripts}
             </head>
             <body>
             {bodyHtml ?? string.Empty}
