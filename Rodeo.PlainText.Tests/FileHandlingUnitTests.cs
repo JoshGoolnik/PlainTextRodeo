@@ -245,6 +245,24 @@ public class FileHandlingUnitTests : IDisposable
     }
 
     [Fact]
+    public void TestFileHandling_ConvertOpenedFile_CannotOverwriteTheOriginal()
+    {
+        // Arrange
+        File.WriteAllText(FilePath("people.csv"), "a,b\n1,2");
+        _dialogs.OpenPath = FilePath("people.csv");
+        _dialogs.SavePath = FilePath("people.md");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        // Act
+        viewModel.ConvertCommand.Execute(viewModel.Formats.Single(format => format.Name == "Markdown"));
+        viewModel.SaveCommand.Execute(null);
+        // Assert (Save asks for a name, and suggests one based on the original)
+        Assert.Equal("people.md", _dialogs.LastSuggestedFileName);
+        Assert.Equal("a,b\n1,2", File.ReadAllText(FilePath("people.csv")));
+        Assert.Equal("|a  |b  |\n|---|---|\n|1  |2  |", File.ReadAllText(FilePath("people.md")));
+    }
+
+    [Fact]
     public void TestFileHandling_OpenWithUnsavedChangesAndCancel_DoesNotOpen()
     {
         // Arrange

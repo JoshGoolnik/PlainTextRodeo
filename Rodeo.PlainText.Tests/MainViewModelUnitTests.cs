@@ -265,6 +265,47 @@ public class MainViewModelUnitTests
     }
 
     [Fact]
+    public void TestMainViewModel_Convert_ReplacesTextAndSwitchesFormat()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[{\"a\": 1}]");
+        var documentNumber = viewModel.DocumentNumber;
+        // Act
+        viewModel.ConvertCommand.Execute(FindFormat(viewModel, "CSV"));
+        // Assert (the document number stays the same, so the editor keeps its undo history)
+        Assert.Equal(["a", "1"], viewModel.InputText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("CSV", viewModel.SelectedFormat.Name);
+        Assert.True(viewModel.IsTablePreviewVisible);
+        Assert.True(viewModel.IsDirty);
+        Assert.Equal("Converted from JSON to CSV.", viewModel.StatusText);
+        Assert.Equal(documentNumber, viewModel.DocumentNumber);
+    }
+
+    [Fact]
+    public void TestMainViewModel_ConvertNotPossible_ChangesNothingAndExplainsWhy()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[]");
+        // Act
+        viewModel.ConvertCommand.Execute(FindFormat(viewModel, "CSV"));
+        // Assert
+        Assert.Equal("[]", viewModel.InputText);
+        Assert.Equal("JSON", viewModel.SelectedFormat.Name);
+        Assert.False(viewModel.IsDirty);
+        Assert.Equal("Couldn't convert to CSV. There's no data to lay out as a table.", viewModel.StatusText);
+    }
+
+    [Fact]
+    public void TestMainViewModel_ConvertCommand_IsNotAvailableForTheCurrentFormat()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("");
+        // Act & Assert
+        Assert.False(viewModel.ConvertCommand.CanExecute(FindFormat(viewModel, "JSON")));
+        Assert.True(viewModel.ConvertCommand.CanExecute(FindFormat(viewModel, "CSV")));
+    }
+
+    [Fact]
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert

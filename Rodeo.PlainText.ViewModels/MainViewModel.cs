@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Windows.Input;
+using Rodeo.PlainText.Core.Conversion;
 using Rodeo.PlainText.Core.Entities;
 using Rodeo.PlainText.Core.Formats;
 
@@ -18,12 +19,18 @@ public class MainViewModel : ObservableObject
     public const string NothingToDisplayMessage = "Nothing to display.";
     public const string NothingToBeautifyMessage = "Nothing to beautify.";
     public const string CannotBeautifyMessage = "Fix this error before beautifying. ";
+    public const string CannotConvertMessage = "Couldn't convert to {0}. {1}";
+    public const string ConvertedMessage = "Converted from {0} to {1}.";
 
     private readonly FormatRegistry _formatRegistry;
     private readonly IDialogService _dialogs;
     private readonly RelayCommand _beautifyCommand;
+    private readonly RelayCommand _convertCommand;
     private PlainTextFormat _selectedFormat;
     private string _inputText;
+
+    // What Save As suggests for a document that has never been saved
+    private string _suggestedFileName = UntitledDocumentName;
 
     // The encoding the current file was read with, so saving writes it back the same way (e.g. keeping a BOM if it had one)
     private Encoding _encoding = TextFileEncoding.Default;
@@ -43,6 +50,10 @@ public class MainViewModel : ObservableObject
         SaveCommand = new RelayCommand(() => Save());
         SaveAsCommand = new RelayCommand(() => SaveAs());
         _beautifyCommand = new RelayCommand(Beautify, () => _selectedFormat?.Beautifier is not null);
+        // The parameter is the format to convert to. WPF can ask before it has set the parameter, so null gets a yes, and Convert ignores it
+        _convertCommand = new RelayCommand(
+            parameter => Convert(parameter as PlainTextFormat),
+            parameter => parameter is not PlainTextFormat format || (format != _selectedFormat && format.Writer is not null));
 
         // The fields are set directly, not through the properties, so the initial text is parsed once (below) rather than once per property
         _selectedFormat = Formats[0];
@@ -63,6 +74,9 @@ public class MainViewModel : ObservableObject
     // Only available when the selected format has a beautifier
     public ICommand BeautifyCommand => _beautifyCommand;
 
+    // Takes the format to convert to as its parameter. Available for every format except the current one
+    public ICommand ConvertCommand => _convertCommand;
+
     public PlainTextFormat SelectedFormat
     {
         get => _selectedFormat;
@@ -79,7 +93,7 @@ public class MainViewModel : ObservableObject
                 // A preview left over from the previous format would be misleading (e.g. a JSON tree sitting under an XML error), so start clean
                 ClearPreviews();
                 Refresh();
-                _beautifyCommand.RaiseCanExecuteChanged();
+                RaiseFormatCommandsChanged();
             }
         }
     }
@@ -239,13 +253,59 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    // Replaces the text with the same data in another format, and switches to that format
+    private void Convert(PlainTextFormat? target)
+    {
+        if (target is null || target == _selectedFormat)
+        {
+            return;
+        }
+
+        var source = _selectedFormat;
+        var result = FormatConverter.Convert(_inputText, source, target);
+        if (result.Text is null)
+        {
+            StatusText = string.Format(CannotConvertMessage, target.Name, result.Message);
+            return;
+        }
+
+        // The result is a new, unsaved document. If it kept the old path, Save would write Markdown (say) over the original people.csv.
+        // Suggesting people.md instead is more helpful than Untitled
+        if (FilePath is not null)
+        {
+            _suggestedFileName = Path.GetFileNameWithoutExtension(FilePath) + target.FileExtensions.FirstOrDefault();
+        }
+        FilePath = null;
+        _encoding = TextFileEncoding.Default;
+
+        // As in LoadDocument, the fields are set directly so that the text is only parsed once.
+        // DocumentNumber stays the same, so the editor keeps its undo history and the original text can be brought back
+        _inputText = result.Text;
+        _selectedFormat = target;
+        OnPropertyChanged(nameof(InputText));
+        OnPropertyChanged(nameof(SelectedFormat));
+        RaiseFormatCommandsChanged();
+        IsDirty = true;
+        ClearPreviews();
+        Refresh();
+
+        StatusText = string.Format(ConvertedMessage, source.Name, target.Name) + (result.Message is null ? string.Empty : " " + result.Message);
+    }
+
+    // Which of these are available depends on the selected format
+    private void RaiseFormatCommandsChanged()
+    {
+        _beautifyCommand.RaiseCanExecuteChanged();
+        _convertCommand.RaiseCanExecuteChanged();
+    }
+
     // Returns true if the file was saved
     private bool Save() => FilePath is null ? SaveAs() : WriteFile(FilePath);
 
     // Returns true if the file was saved
     private bool SaveAs()
     {
-        var suggestedFileName = FilePath is null ? UntitledDocumentName : Path.GetFileName(FilePath);
+        var suggestedFileName = FilePath is null ? _suggestedFileName : Path.GetFileName(FilePath);
         var path = _dialogs.ShowSaveDialog(Formats, _selectedFormat, suggestedFileName);
         return path is not null && WriteFile(path);
     }
@@ -296,11 +356,12 @@ public class MainViewModel : ObservableObject
         _selectedFormat = format;
         OnPropertyChanged(nameof(InputText));
         OnPropertyChanged(nameof(SelectedFormat));
-        _beautifyCommand.RaiseCanExecuteChanged();
+        RaiseFormatCommandsChanged();
         // After InputText, so the editor already has the new text when it clears the undo history
         DocumentNumber++;
 
         FilePath = filePath;
+        _suggestedFileName = UntitledDocumentName;
         IsDirty = false;
         ClearPreviews();
         Refresh();

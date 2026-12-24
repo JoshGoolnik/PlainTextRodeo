@@ -37,6 +37,15 @@
         <MenuItem Header="_Edit">
             <!-- Greyed out for formats that don't have a beautifier -->
             <MenuItem Header="_Beautify" Command="{Binding BeautifyCommand}" InputGestureText="Ctrl+Shift+F" />
+            <!-- One entry per format, greyed out for the current one. Inside an entry the DataContext is the format, so the command has to come from the window -->
+            <MenuItem Header="_Convert to" ItemsSource="{Binding Formats}" DisplayMemberPath="Name">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem">
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                        <Setter Property="Command" Value="{Binding DataContext.ConvertCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
         </MenuItem>
     </Menu>
     <Grid>
