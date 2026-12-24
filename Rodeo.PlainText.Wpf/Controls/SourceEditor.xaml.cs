@@ -1,7 +1,9 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Rendering;
+using Rodeo.PlainText.Core.Xml;
 using Rodeo.PlainText.Wpf.Highlighting;
 
 namespace Rodeo.PlainText.Wpf.Controls;
@@ -42,6 +44,7 @@ public partial class SourceEditor : UserControl
 
         textEditor.TextArea.TextView.BackgroundRenderers.Add(_errorLineRenderer);
         textEditor.TextChanged += TextEditor_TextChanged;
+        textEditor.TextArea.TextEntered += TextArea_TextEntered;
     }
 
     public string Text
@@ -73,6 +76,25 @@ public partial class SourceEditor : UserControl
         finally
         {
             _isCopyingEditorText = false;
+        }
+    }
+
+    // Raised after typed text has gone into the document, but not for pasted text or an opened file.
+    // Typing the ">" of an XML opening tag adds the closing tag after the caret
+    private void TextArea_TextEntered(object sender, TextCompositionEventArgs e)
+    {
+        if (e.Text != ">" || FormatName != "XML")
+        {
+            return;
+        }
+
+        var caretOffset = textEditor.CaretOffset;
+        var closingTag = XmlTagCompleter.GetClosingTag(textEditor.Text, caretOffset);
+        if (closingTag is not null)
+        {
+            textEditor.Document.Insert(caretOffset, closingTag);
+            // Inserting at the caret pushes it to the end of the new text, so put it back between the two tags
+            textEditor.CaretOffset = caretOffset;
         }
     }
 
