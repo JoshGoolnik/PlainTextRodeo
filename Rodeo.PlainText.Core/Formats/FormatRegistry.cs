@@ -30,12 +30,12 @@ public class FormatRegistry
     // CSV and TSV have none because spaces are part of the data there, so padding the columns would change the values
     public static FormatRegistry CreateDefault() => new FormatRegistry(
     [
-        new PlainTextFormat("JSON", [".json"], new JsonParser(), new JsonBeautifier()),
-        new PlainTextFormat("YAML", [".yaml", ".yml"], new YamlParser()),
-        new PlainTextFormat("XML", [".xml"], new XmlParser(), new XmlBeautifier()),
-        new PlainTextFormat("Markdown", [".md", ".markdown"], new MarkdownParser(), new MarkdownBeautifier()),
-        new PlainTextFormat("CSV", [".csv"], new CsvParser(',')),
-        new PlainTextFormat("TSV", [".tsv", ".tab"], new CsvParser('\t')),
+        new PlainTextFormat("JSON", [".json"], new JsonParser(), new JsonBeautifier(), new JsonDataWriter()),
+        new PlainTextFormat("YAML", [".yaml", ".yml"], new YamlParser(), Writer: new YamlDataWriter()),
+        new PlainTextFormat("XML", [".xml"], new XmlParser(), new XmlBeautifier(), new XmlDataWriter()),
+        new PlainTextFormat("Markdown", [".md", ".markdown"], new MarkdownParser(), new MarkdownBeautifier(), new MarkdownDataWriter()),
+        new PlainTextFormat("CSV", [".csv"], new CsvParser(','), Writer: new CsvDataWriter(',')),
+        new PlainTextFormat("TSV", [".tsv", ".tab"], new CsvParser('\t'), Writer: new CsvDataWriter('\t')),
     ]);
 
     public PlainTextFormat? FindByName(string name) =>
