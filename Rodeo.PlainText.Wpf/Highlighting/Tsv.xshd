@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- Syntax colouring for TSV in the source editor. The same as CSV, with tabs instead of commas.
+     Tabs are invisible, so they aren't coloured: the editor's "show tabs" option marks them instead -->
+<SyntaxDefinition name="Rodeo TSV" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="QuotedField" foreground="#A31515" />
+  <RuleSet>
+    <Span color="QuotedField" multiline="true">
+      <Begin>(?&lt;=^|\t)"</Begin>
+      <End>"(?=\t|$)</End>
+    </Span>
+  </RuleSet>
+</SyntaxDefinition>

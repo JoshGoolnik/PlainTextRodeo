@@ -7,7 +7,7 @@ public class MainViewModelUnitTests
 {
     private const string ValidJson = "{\"name\":\"Josh\"}";
 
-    private static MainViewModel CreateViewModel(string initialText) => new MainViewModel(FormatRegistry.CreateDefault(), initialText);
+    private static MainViewModel CreateViewModel(string initialText) => new MainViewModel(FormatRegistry.CreateDefault(), new FakeDialogService(), initialText);
 
     private static PlainTextFormat FindFormat(MainViewModel viewModel, string name) => viewModel.Formats.Single(format => format.Name == name);
 
@@ -160,9 +160,46 @@ public class MainViewModelUnitTests
     }
 
     [Fact]
+    public void TestMainViewModel_InvalidInput_SetsErrorLineNumber()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("a,b\n1,2");
+        viewModel.SelectedFormat = FindFormat(viewModel, "CSV");
+        // Act
+        viewModel.InputText = "a,b\n1,2\n3";
+        // Assert
+        Assert.Equal(3, viewModel.ErrorLineNumber);
+    }
+
+    [Fact]
+    public void TestMainViewModel_FixingInput_ClearsErrorLineNumber()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("{\"name\":");
+        Assert.NotNull(viewModel.ErrorLineNumber);
+        // Act
+        viewModel.InputText = ValidJson;
+        // Assert
+        Assert.Null(viewModel.ErrorLineNumber);
+    }
+
+    [Fact]
+    public void TestMainViewModel_ErrorWithoutLineNumber_LeavesErrorLineNumberNull()
+    {
+        // Arrange (XML with no root element is an error that comes without a line number)
+        var viewModel = CreateViewModel("");
+        viewModel.SelectedFormat = FindFormat(viewModel, "XML");
+        // Act
+        viewModel.InputText = "<?xml version=\"1.0\"?>";
+        // Assert
+        Assert.NotEqual(MainViewModel.ValidInputMessage, viewModel.StatusText);
+        Assert.Null(viewModel.ErrorLineNumber);
+    }
+
+    [Fact]
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert
-        Assert.Throws<ArgumentException>(() => new MainViewModel(new FormatRegistry([])));
+        Assert.Throws<ArgumentException>(() => new MainViewModel(new FormatRegistry([]), new FakeDialogService()));
     }
 }

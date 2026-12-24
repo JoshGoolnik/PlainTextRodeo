@@ -14,7 +14,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Syntax colouring definitions, built into the .exe so there are no loose files to ship.
+         The SDK would otherwise also list them as plain "None" files, hence the Remove.
+         LogicalName fixes the resource name, so FormatHighlighting.cs doesn't depend on folder names or the default namespace -->
+    <None Remove="Highlighting\*.xshd" />
+    <EmbeddedResource Include="Highlighting\*.xshd" LogicalName="Rodeo.Highlighting.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

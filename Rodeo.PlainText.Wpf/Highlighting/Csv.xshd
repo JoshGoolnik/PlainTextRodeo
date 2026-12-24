@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Syntax colouring for CSV in the source editor. Begin, End and Rule are .NET regular expressions -->
+<SyntaxDefinition name="Rodeo CSV" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="QuotedField" foreground="#A31515" />
+  <Color name="Delimiter" foreground="#AF00DB" fontWeight="bold" />
+  <RuleSet>
+    <!-- A quoted field starts with a " at the start of a line or straight after a comma, and can run over several lines.
+         It ends at a " that is followed by a comma or the end of a line, which means a doubled "" inside the field doesn't end it.
+         An unclosed quote colours everything after it, which makes the mistake easy to spot -->
+    <Span color="QuotedField" multiline="true">
+      <Begin>(?&lt;=^|,)"</Begin>
+      <End>"(?=,|$)</End>
+    </Span>
+    <Rule color="Delimiter">,</Rule>
+  </RuleSet>
+</SyntaxDefinition>
