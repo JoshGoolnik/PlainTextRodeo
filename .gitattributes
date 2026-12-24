@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# Third-party files, kept exactly as published
+Rodeo.PlainText.Wpf/Preview/mermaid* -text linguist-vendored
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #
