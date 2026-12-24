@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Rendering;
+using Rodeo.PlainText.Core.Json;
 using Rodeo.PlainText.Core.Xml;
 using Rodeo.PlainText.Wpf.Highlighting;
 
@@ -44,6 +45,7 @@ public partial class SourceEditor : UserControl
 
         textEditor.TextArea.TextView.BackgroundRenderers.Add(_errorLineRenderer);
         textEditor.TextChanged += TextEditor_TextChanged;
+        textEditor.TextArea.TextEntering += TextArea_TextEntering;
         textEditor.TextArea.TextEntered += TextArea_TextEntered;
     }
 
@@ -79,21 +81,39 @@ public partial class SourceEditor : UserControl
         }
     }
 
-    // Raised after typed text has gone into the document, but not for pasted text or an opened file.
-    // Typing the ">" of an XML opening tag adds the closing tag after the caret
-    private void TextArea_TextEntered(object sender, TextCompositionEventArgs e)
+    // Raised before typed text goes into the document. In JSON, typing a closing bracket or quote that's already there steps over it
+    private void TextArea_TextEntering(object sender, TextCompositionEventArgs e)
     {
-        if (e.Text != ">" || FormatName != "XML")
+        // With text selected, typing replaces the selection, so there's nothing to step over
+        if (FormatName != "JSON" || e.Text is not ("}" or "]" or "\"") || textEditor.SelectionLength > 0)
         {
             return;
         }
 
-        var caretOffset = textEditor.CaretOffset;
-        var closingTag = XmlTagCompleter.GetClosingTag(textEditor.Text, caretOffset);
-        if (closingTag is not null)
+        if (JsonPairCompleter.ShouldTypeOver(textEditor.Text, textEditor.CaretOffset, e.Text[0]))
         {
-            textEditor.Document.Insert(caretOffset, closingTag);
-            // Inserting at the caret pushes it to the end of the new text, so put it back between the two tags
+            textEditor.CaretOffset++;
+            // Stops the editor from adding the character as well
+            e.Handled = true;
+        }
+    }
+
+    // Raised after typed text has gone into the document, but not for pasted text or an opened file.
+    // Typing an opening XML tag, or an opening bracket or quote in JSON, adds the closing half after the caret
+    private void TextArea_TextEntered(object sender, TextCompositionEventArgs e)
+    {
+        var caretOffset = textEditor.CaretOffset;
+        var closingText = (FormatName, e.Text) switch
+        {
+            ("XML", ">") => XmlTagCompleter.GetClosingTag(textEditor.Text, caretOffset),
+            ("JSON", "{" or "[" or "\"") => JsonPairCompleter.GetClosingText(textEditor.Text, caretOffset),
+            _ => null
+        };
+
+        if (closingText is not null)
+        {
+            textEditor.Document.Insert(caretOffset, closingText);
+            // Inserting at the caret pushes it to the end of the new text, so put it back between the two halves
             textEditor.CaretOffset = caretOffset;
         }
     }
