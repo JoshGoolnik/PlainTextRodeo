@@ -20,9 +20,11 @@ public class MainViewModel : ObservableObject
     public const string NothingToBeautifyMessage = "Nothing to beautify.";
     public const string CannotBeautifyMessage = "Fix this error before beautifying. ";
     public const string CannotConvertMessage = "Couldn't convert to {0}. {1}";
+    public const string DetectedMessage = "This looks like {0}. ";
     public const string ConvertedMessage = "Converted from {0} to {1}.";
 
     private readonly FormatRegistry _formatRegistry;
+    private readonly FormatDetector _formatDetector;
     private readonly IDialogService _dialogs;
     private readonly RelayCommand _beautifyCommand;
     private readonly RelayCommand _convertCommand;
@@ -38,6 +40,7 @@ public class MainViewModel : ObservableObject
     public MainViewModel(FormatRegistry formatRegistry, IDialogService dialogService, string initialText = DefaultInputText)
     {
         _formatRegistry = formatRegistry;
+        _formatDetector = new FormatDetector(formatRegistry);
         _dialogs = dialogService;
         Formats = formatRegistry.Formats;
         if (Formats.Count == 0)
@@ -50,6 +53,7 @@ public class MainViewModel : ObservableObject
         SaveCommand = new RelayCommand(() => Save());
         SaveAsCommand = new RelayCommand(() => SaveAs());
         _beautifyCommand = new RelayCommand(Beautify, () => _selectedFormat?.Beautifier is not null);
+        DetectFormatCommand = new RelayCommand(DetectFormat);
         // The parameter is the format to convert to. WPF can ask before it has set the parameter, so null gets a yes, and Convert ignores it
         _convertCommand = new RelayCommand(
             parameter => Convert(parameter as PlainTextFormat),
@@ -76,6 +80,9 @@ public class MainViewModel : ObservableObject
 
     // Takes the format to convert to as its parameter. Available for every format except the current one
     public ICommand ConvertCommand => _convertCommand;
+
+    // The editor runs this when pasted text has replaced everything in it
+    public ICommand DetectFormatCommand { get; }
 
     public PlainTextFormat SelectedFormat
     {
@@ -224,8 +231,27 @@ public class MainViewModel : ObservableObject
         }
 
         _encoding = encoding;
-        // The extension picks the format. An extension the registry doesn't know (e.g. .txt) keeps the current format
-        LoadDocument(text, _formatRegistry.FindByFilePath(path) ?? _selectedFormat, path);
+        // The extension picks the format. For an extension the registry doesn't know (e.g. .txt), look at the text, and if that's not clear keep the current format
+        var knownFormat = _formatRegistry.FindByFilePath(path);
+        var detectedFormat = knownFormat is null ? _formatDetector.Detect(text) : null;
+        LoadDocument(text, knownFormat ?? detectedFormat ?? _selectedFormat, path);
+        if (detectedFormat is not null)
+        {
+            StatusText = string.Format(DetectedMessage, detectedFormat.Name) + StatusText;
+        }
+    }
+
+    private void DetectFormat()
+    {
+        // A file's format comes from its extension, so pasting over the text of people.json doesn't make it a CSV file
+        if (FilePath is not null || _formatDetector.Detect(_inputText) is not { } format || format == _selectedFormat)
+        {
+            return;
+        }
+
+        SelectedFormat = format;
+        // Say why the format has changed
+        StatusText = string.Format(DetectedMessage, format.Name) + StatusText;
     }
 
     // Tidies up the source text. It goes through InputText like any other edit, so it marks the document as changed and can be undone

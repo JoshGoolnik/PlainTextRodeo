@@ -306,6 +306,33 @@ public class MainViewModelUnitTests
     }
 
     [Fact]
+    public void TestMainViewModel_DetectFormat_SwitchesFormatAndSaysSo()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("");
+        viewModel.InputText = "a: 1\nb: 2";
+        // Act
+        viewModel.DetectFormatCommand.Execute(null);
+        // Assert
+        Assert.Equal("YAML", viewModel.SelectedFormat.Name);
+        Assert.Equal("This looks like YAML. " + MainViewModel.ValidInputMessage, viewModel.StatusText);
+    }
+
+    [Fact]
+    public void TestMainViewModel_DetectFormatOfUnclearText_KeepsTheCurrentFormat()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("");
+        viewModel.SelectedFormat = FindFormat(viewModel, "Markdown");
+        viewModel.InputText = "Hello, World!";
+        // Act
+        viewModel.DetectFormatCommand.Execute(null);
+        // Assert
+        Assert.Equal("Markdown", viewModel.SelectedFormat.Name);
+        Assert.Equal(MainViewModel.ValidInputMessage, viewModel.StatusText);
+    }
+
+    [Fact]
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert
