@@ -14,12 +14,13 @@
         <!-- Turns the view model's true/false IsXxxPreviewVisible properties into Visible/Collapsed -->
         <BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
     </Window.Resources>
-    <!-- Keyboard shortcuts for the File menu. They live on the window, so they work wherever the focus is -->
+    <!-- Keyboard shortcuts for the menus. They live on the window, so they work wherever the focus is -->
     <Window.InputBindings>
         <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding NewCommand}" />
         <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
         <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCommand}" />
         <KeyBinding Key="S" Modifiers="Ctrl+Shift" Command="{Binding SaveAsCommand}" />
+        <KeyBinding Key="F" Modifiers="Ctrl+Shift" Command="{Binding BeautifyCommand}" />
     </Window.InputBindings>
     <!-- The DockPanel puts the menu along the top and gives the rest of the space to the grid underneath -->
     <DockPanel>
@@ -32,6 +33,10 @@
             <MenuItem Header="Save _As..." Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
             <Separator />
             <MenuItem Header="E_xit" Click="ExitMenuItem_Click" />
+        </MenuItem>
+        <MenuItem Header="_Edit">
+            <!-- Greyed out for formats that don't have a beautifier -->
+            <MenuItem Header="_Beautify" Command="{Binding BeautifyCommand}" InputGestureText="Ctrl+Shift+F" />
         </MenuItem>
     </Menu>
     <Grid>
@@ -49,6 +54,7 @@
         <!-- The source editor. Its Text pushes every change to the view model, and ErrorLineNumber marks the line the parser complained about -->
         <controls:SourceEditor Grid.Row="1"
                                Text="{Binding InputText}"
+                               DocumentNumber="{Binding DocumentNumber}"
                                FormatName="{Binding SelectedFormat.Name}"
                                ErrorLineNumber="{Binding ErrorLineNumber}" />
         <GridSplitter Grid.Column="0" Grid.Row="1" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" Background="Gray" />

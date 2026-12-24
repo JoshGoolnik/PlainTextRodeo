@@ -197,6 +197,74 @@ public class MainViewModelUnitTests
     }
 
     [Fact]
+    public void TestMainViewModel_Beautify_TidiesTextAndMarksDocumentAsChanged()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[1,\n2]");
+        var documentNumber = viewModel.DocumentNumber;
+        // Act
+        viewModel.BeautifyCommand.Execute(null);
+        // Assert (the document number stays the same, so the editor keeps its undo history)
+        Assert.Equal("[\n  1,\n  2\n]", viewModel.InputText);
+        Assert.True(viewModel.IsDirty);
+        Assert.Equal(MainViewModel.ValidInputMessage, viewModel.StatusText);
+        Assert.Equal(documentNumber, viewModel.DocumentNumber);
+    }
+
+    [Fact]
+    public void TestMainViewModel_BeautifyInvalidInput_ChangesNothingAndExplainsWhy()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[1,\n2");
+        var error = viewModel.StatusText;
+        // Act (twice, to check the explanation isn't added twice)
+        viewModel.BeautifyCommand.Execute(null);
+        viewModel.BeautifyCommand.Execute(null);
+        // Assert
+        Assert.Equal("[1,\n2", viewModel.InputText);
+        Assert.False(viewModel.IsDirty);
+        Assert.Equal(MainViewModel.CannotBeautifyMessage + error, viewModel.StatusText);
+    }
+
+    [Fact]
+    public void TestMainViewModel_BeautifyTidyText_ChangesNothing()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[]");
+        // Act
+        viewModel.BeautifyCommand.Execute(null);
+        // Assert
+        Assert.False(viewModel.IsDirty);
+        Assert.Equal(MainViewModel.NothingToBeautifyMessage, viewModel.StatusText);
+    }
+
+    [Fact]
+    public void TestMainViewModel_BeautifyCommand_IsOnlyAvailableForFormatsWithABeautifier()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("");
+        var changes = 0;
+        viewModel.BeautifyCommand.CanExecuteChanged += (_, _) => changes++;
+        // Act & Assert
+        Assert.True(viewModel.BeautifyCommand.CanExecute(null));
+        viewModel.SelectedFormat = FindFormat(viewModel, "CSV");
+        Assert.False(viewModel.BeautifyCommand.CanExecute(null));
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void TestMainViewModel_New_ChangesDocumentNumber()
+    {
+        // Arrange
+        var viewModel = CreateViewModel("[]");
+        var documentNumber = viewModel.DocumentNumber;
+        // Act
+        viewModel.NewCommand.Execute(null);
+        // Assert
+        Assert.NotEqual(documentNumber, viewModel.DocumentNumber);
+    }
+
+    [Fact]
     public void TestMainViewModel_EmptyRegistry_Throws()
     {
         // Arrange, Act & Assert
