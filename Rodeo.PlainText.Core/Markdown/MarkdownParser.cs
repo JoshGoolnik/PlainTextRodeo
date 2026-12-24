@@ -6,8 +6,8 @@ namespace Rodeo.PlainText.Core.Markdown;
 
 public class MarkdownParser : IPlainTextDataParser
 {
-    // Building a pipeline is the expensive part, and a built pipeline is safe to share, so it's built once and reused by every parser
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    // Building a pipeline is the expensive part, and a built pipeline is safe to share, so it's built once and reused by every parser (and by MarkdownBeautifier)
+    internal static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         // Tables, task lists, footnotes, auto-links and the other GitHub-style extras on top of plain CommonMark
         .UseAdvancedExtensions()
         // A "---" block of YAML at the top of the file (common in blogs and docs) is recognised and left out of the HTML,
