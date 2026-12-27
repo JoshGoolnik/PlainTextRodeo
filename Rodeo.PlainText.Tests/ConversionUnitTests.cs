@@ -133,14 +133,14 @@ public class ConversionUnitTests
         var withTwoTables = Convert(Markdown + "\n\ntext\n\n" + Markdown, "Markdown", "CSV");
         // Assert
         Assert.Equal(Csv, withText.Text);
-        Assert.Equal("Only the table was converted, not the text around it.", withText.Message);
+        Assert.Equal("Only the table was used, not the text around it.", withText.Message);
         Assert.Equal(Csv, withTwoTables.Text);
-        Assert.Equal("Only the first of the 2 tables was converted.", withTwoTables.Message);
+        Assert.Equal("Only the first of the 2 tables was used.", withTwoTables.Message);
     }
 
     [Theory]
-    [InlineData("", "CSV", "JSON", "There's nothing to convert.")]
-    [InlineData("just text", "Markdown", "CSV", "There's no table in this Markdown to convert.")]
+    [InlineData("", "CSV", "JSON", "There's no data here.")]
+    [InlineData("just text", "Markdown", "CSV", "There's no table in this Markdown.")]
     [InlineData("[{\"a\": 1}, 2]", "JSON", "CSV", "The items in this list have different shapes, so they can't be laid out as a table.")]
     [InlineData("[]", "JSON", "Markdown", "There's no data to lay out as a table.")]
     [InlineData("\"x\"", "JSON", "CSV", "A single value can't be laid out as a table.")]
