@@ -466,4 +466,52 @@ public class FileHandlingUnitTests : IDisposable
         Assert.Contains(expected, Assert.Single(_dialogs.Errors));
         Assert.Null(_dialogs.LastComparison);
     }
+    [Fact]
+    public async Task TestFileHandling_Export_SavesPreviewAndLeavesDocumentAlone()
+    {
+        // Arrange
+        File.WriteAllText(FilePath("notes.md"), "# Hi");
+        _dialogs.OpenPath = FilePath("notes.md");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        viewModel.InputText = "# Hello";
+        _dialogs.SavePath = FilePath("notes.pdf");
+        var exporter = new FakeExporter();
+        // Act
+        await viewModel.ExportAsync(exporter);
+        // Assert
+        Assert.Equal("notes", _dialogs.LastSuggestedFileName);
+        Assert.Equal(FilePath("notes.pdf"), exporter.Path);
+        Assert.Equal(FilePath("notes.md"), viewModel.FilePath);
+        Assert.True(viewModel.IsDirty);
+        Assert.Equal($"Exported to {FilePath("notes.pdf")}.", viewModel.StatusText);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("notes.pdf", 1)]
+    public async Task TestFileHandling_ExportCancelledOrFailed_OnlyReportsFailure(string? fileName, int expectedErrors)
+    {
+        // Arrange
+        _dialogs.SavePath = fileName is null ? null : FilePath(fileName);
+        var viewModel = CreateViewModel();
+        // Act
+        await viewModel.ExportAsync(new FakeExporter { Exception = new InvalidOperationException("Not ready") });
+        // Assert
+        Assert.Equal(expectedErrors, _dialogs.Errors.Count);
+        Assert.DoesNotContain("Exported", viewModel.StatusText);
+    }
+
+    private sealed class FakeExporter : IPreviewExporter
+    {
+        public string? Path { get; private set; }
+
+        public Exception? Exception { get; init; }
+
+        public Task ExportAsync(string path)
+        {
+            Path = path;
+            return Exception is null ? Task.CompletedTask : Task.FromException(Exception);
+        }
+    }
 }

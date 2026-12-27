@@ -36,6 +36,12 @@ internal sealed class FakeDialogService : IDialogService
         return SavePath;
     }
 
+    public string? ShowExportDialog(string suggestedFileName)
+    {
+        LastSuggestedFileName = suggestedFileName;
+        return SavePath;
+    }
+
     public UnsavedChangesChoice AskAboutUnsavedChanges(string documentName)
     {
         UnsavedChangesQuestionCount++;

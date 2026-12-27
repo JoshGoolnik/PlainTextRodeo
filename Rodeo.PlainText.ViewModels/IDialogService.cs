@@ -14,6 +14,9 @@ public interface IDialogService
     // Returns the chosen file path, or null if the user cancelled
     string? ShowSaveDialog(IReadOnlyList<PlainTextFormat> formats, PlainTextFormat selectedFormat, string suggestedFileName);
 
+    // The same, for exporting the Markdown preview. The path ends in .html or .pdf
+    string? ShowExportDialog(string suggestedFileName);
+
     UnsavedChangesChoice AskAboutUnsavedChanges(string documentName);
 
     // savedAt is in local time

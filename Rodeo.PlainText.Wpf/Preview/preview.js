@@ -7,6 +7,7 @@
     const body = document.body;
     let updateNumber = 0;
     let diagramNumber = 0;
+    let updatesInProgress = 0;
 
     if (window.mermaid) {
         mermaid.initialize({
@@ -91,15 +92,20 @@
         // Draw first and swap afterwards, so the page never shows a diagram's source while it's being drawn.
         // Without a diagram there's no "await", so the page has changed by the time show() returns
         if (newBlocks.some(hasDiagram)) {
-            const drawn = [];
-            for (const block of newBlocks) {
-                drawn.push(await draw(block));
-                if (number !== updateNumber) {
-                    // The text has changed again in the meantime, and that update is replacing these blocks itself
-                    return;
+            updatesInProgress++;
+            try {
+                const drawn = [];
+                for (const block of newBlocks) {
+                    drawn.push(await draw(block));
+                    if (number !== updateNumber) {
+                        // The text has changed again in the meantime, and that update is replacing these blocks itself
+                        return;
+                    }
                 }
+                newBlocks = drawn;
+            } finally {
+                updatesInProgress--;
             }
-            newBlocks = drawn;
         }
 
         for (const block of oldBlocks) {
@@ -120,5 +126,8 @@
         firstDrawing.then(() => scrollTo(0, top));
     }
 
-    window.rodeoPreview = { show, scrollToPosition };
+    // The HTML of the page as it is now, for exporting. Null if there are still diagrams to draw
+    const getHtml = () => updatesInProgress === 0 ? body.innerHTML : null;
+
+    window.rodeoPreview = { show, scrollToPosition, getHtml };
 })();
