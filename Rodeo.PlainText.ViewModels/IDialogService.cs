@@ -3,7 +3,7 @@
 namespace Rodeo.PlainText.ViewModels;
 
 /// <summary>
-/// The dialogs the view model needs: open, save, "save your changes?" and errors.
+/// The dialogs the view model needs: open, save, "save your changes?", "recover this draft?" and errors.
 /// The view model only knows this interface, so it stays free of WPF and the tests can supply a fake that answers instantly.
 /// </summary>
 public interface IDialogService
@@ -16,7 +16,17 @@ public interface IDialogService
 
     UnsavedChangesChoice AskAboutUnsavedChanges(string documentName);
 
+    // savedAt is in local time
+    DraftChoice AskAboutDraft(string documentName, DateTime savedAt);
+
     void ShowError(string message);
+}
+
+public enum DraftChoice
+{
+    Recover,
+    Delete,
+    DecideLater
 }
 
 public enum UnsavedChangesChoice

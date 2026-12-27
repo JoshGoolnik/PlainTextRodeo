@@ -12,6 +12,11 @@ internal sealed class FakeDialogService : IDialogService
     public string? SavePath { get; set; }
     public UnsavedChangesChoice UnsavedChangesAnswer { get; set; } = UnsavedChangesChoice.Cancel;
 
+    public DraftChoice DraftAnswer { get; set; } = DraftChoice.DecideLater;
+
+    // The names of the documents it asked about
+    public List<string> DraftQuestions { get; } = [];
+
     public int OpenDialogCount { get; private set; }
     public int SaveDialogCount { get; private set; }
     public int UnsavedChangesQuestionCount { get; private set; }
@@ -35,6 +40,12 @@ internal sealed class FakeDialogService : IDialogService
     {
         UnsavedChangesQuestionCount++;
         return UnsavedChangesAnswer;
+    }
+
+    public DraftChoice AskAboutDraft(string documentName, DateTime savedAt)
+    {
+        DraftQuestions.Add(documentName);
+        return DraftAnswer;
     }
 
     public void ShowError(string message) => Errors.Add(message);
