@@ -54,6 +54,16 @@ internal static class TextFileEncoding
         }
     }
 
+    // Finds an encoding again from its number and whether it has a BOM, which is how a draft remembers it. Only for encodings that came from ReadFile
+    public static Encoding FromCodePage(int codePage, bool hasByteOrderMark) => codePage switch
+    {
+        65001 => new UTF8Encoding(encoderShouldEmitUTF8Identifier: hasByteOrderMark),
+        1252 => Windows1252,
+        // UTF-16 and UTF-32 are only recognised by their BOM, and these always write one
+        1200 or 1201 or 12000 or 12001 => Encoding.GetEncoding(codePage),
+        _ => Default
+    };
+
     private static (string Text, Encoding Encoding) ReadFile(string path, Encoding encodingWithoutBom)
     {
         using var reader = new StreamReader(path, encodingWithoutBom, detectEncodingFromByteOrderMarks: true);

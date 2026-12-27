@@ -21,11 +21,14 @@ public class MainViewModel : ObservableObject
     public const string CannotBeautifyMessage = "Fix this error before beautifying. ";
     public const string CannotConvertMessage = "Couldn't convert to {0}. {1}";
     public const string DetectedMessage = "This looks like {0}. ";
+    public const string RecoveredMessage = "Recovered your unsaved changes. ";
+    public const string RecoveredCopyMessage = "Recovered your unsaved changes as a new document, because {0} has been changed or moved since. ";
     public const string ConvertedMessage = "Converted from {0} to {1}.";
 
     private readonly FormatRegistry _formatRegistry;
     private readonly FormatDetector _formatDetector;
     private readonly IDialogService _dialogs;
+    private readonly DraftStore? _draftStore;
     private readonly RelayCommand _beautifyCommand;
     private readonly RelayCommand _convertCommand;
     private PlainTextFormat _selectedFormat;
@@ -37,11 +40,17 @@ public class MainViewModel : ObservableObject
     // The encoding the current file was read with, so saving writes it back the same way (e.g. keeping a BOM if it had one)
     private Encoding _encoding = TextFileEncoding.Default;
 
-    public MainViewModel(FormatRegistry formatRegistry, IDialogService dialogService, string initialText = DefaultInputText)
+    // When the current file was last changed (UTC), as of opening or saving it. Null if there's no file
+    private DateTime? _fileModifiedAt;
+
+    // Without a draft store, no drafts are kept
+    public MainViewModel(
+        FormatRegistry formatRegistry, IDialogService dialogService, string initialText = DefaultInputText, DraftStore? draftStore = null)
     {
         _formatRegistry = formatRegistry;
         _formatDetector = new FormatDetector(formatRegistry);
         _dialogs = dialogService;
+        _draftStore = draftStore;
         Formats = formatRegistry.Formats;
         if (Formats.Count == 0)
         {
@@ -192,7 +201,95 @@ public class MainViewModel : ObservableObject
     /// Called by the window when it's about to close. Returns false if the window should stay open
     /// (the user cancelled, or chose to save and then cancelled the save or the save failed).
     /// </summary>
-    public bool ConfirmCanClose() => ConfirmCanDiscardChanges();
+    public bool ConfirmCanClose()
+    {
+        if (!ConfirmCanDiscardChanges())
+        {
+            return false;
+        }
+
+        // The changes have been saved or the user doesn't want them, so there's nothing to recover next time
+        _draftStore?.Delete();
+        return true;
+    }
+
+    /// <summary>
+    /// Brings the draft up to date: saves one if there are unsaved changes, and deletes it if there aren't. The app calls this every few seconds.
+    /// Returns false if there's a draft to save but it couldn't be written.
+    /// </summary>
+    public bool UpdateDraft()
+    {
+        if (_draftStore is null)
+        {
+            return true;
+        }
+
+        // An empty document that has never been saved isn't worth asking about later
+        if (!IsDirty || (FilePath is null && string.IsNullOrWhiteSpace(_inputText)))
+        {
+            _draftStore.Delete();
+            return true;
+        }
+
+        return _draftStore.Save(new Draft(
+            _inputText, _selectedFormat.Name, FilePath, _fileModifiedAt, _suggestedFileName, _encoding.CodePage, _encoding.GetPreamble().Length > 0));
+    }
+
+    /// <summary>
+    /// Offers to bring back work that was never saved because the app crashed. Called once, when the app has started.
+    /// The window holds one document, so it stops at the first draft the user wants. Any others are offered the next time the app starts.
+    /// </summary>
+    public void OfferToRecoverDraft()
+    {
+        foreach (var abandoned in _draftStore?.FindAbandoned() ?? [])
+        {
+            using (abandoned)
+            {
+                var draft = abandoned.Draft;
+                switch (_dialogs.AskAboutDraft(Path.GetFileName(draft.FilePath) ?? draft.SuggestedFileName, abandoned.SavedAt))
+                {
+                    case DraftChoice.Recover:
+                        Recover(draft);
+                        // It's this window's draft now. Only let go of the old copy once the new one is safely on the disk
+                        if (UpdateDraft())
+                        {
+                            abandoned.Delete();
+                        }
+                        return;
+                    case DraftChoice.Delete:
+                        abandoned.Delete();
+                        break;
+                }
+            }
+        }
+    }
+
+    private void Recover(Draft draft)
+    {
+        // If the file isn't as it was, saving these changes over it could lose someone's work, so they become a new document instead
+        var fileIsUnchanged = draft.FilePath is not null && GetModifiedTime(draft.FilePath) is { } modifiedAt && modifiedAt == draft.FileModifiedAt;
+
+        LoadDocument(draft.Text, _formatRegistry.FindByName(draft.FormatName) ?? _selectedFormat, fileIsUnchanged ? draft.FilePath : null);
+        _encoding = TextFileEncoding.FromCodePage(draft.CodePage, draft.HasByteOrderMark);
+        _suggestedFileName = Path.GetFileName(draft.FilePath) ?? draft.SuggestedFileName;
+        IsDirty = true;
+        StatusText = (draft.FilePath is null || fileIsUnchanged
+            ? RecoveredMessage
+            : string.Format(RecoveredCopyMessage, Path.GetFileName(draft.FilePath))) + StatusText;
+    }
+
+    // Null if the file isn't there or can't be reached
+    private static DateTime? GetModifiedTime(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     private void New()
     {
@@ -302,6 +399,7 @@ public class MainViewModel : ObservableObject
             _suggestedFileName = Path.GetFileNameWithoutExtension(FilePath) + target.FileExtensions.FirstOrDefault();
         }
         FilePath = null;
+        _fileModifiedAt = null;
         _encoding = TextFileEncoding.Default;
 
         // As in LoadDocument, the fields are set directly so that the text is only parsed once.
@@ -353,7 +451,9 @@ public class MainViewModel : ObservableObject
 
         _encoding = encoding;
         FilePath = path;
+        _fileModifiedAt = GetModifiedTime(path);
         IsDirty = false;
+        UpdateDraft();
         return true;
     }
 
@@ -387,8 +487,10 @@ public class MainViewModel : ObservableObject
         DocumentNumber++;
 
         FilePath = filePath;
+        _fileModifiedAt = filePath is null ? null : GetModifiedTime(filePath);
         _suggestedFileName = UntitledDocumentName;
         IsDirty = false;
+        UpdateDraft();
         ClearPreviews();
         Refresh();
     }
