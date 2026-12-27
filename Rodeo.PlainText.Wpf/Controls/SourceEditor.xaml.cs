@@ -2,8 +2,10 @@
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Rendering;
 using Rodeo.PlainText.Core.Json;
+using Rodeo.PlainText.Core.Markdown;
 using Rodeo.PlainText.Core.Xml;
 using Rodeo.PlainText.Wpf.Highlighting;
 
@@ -102,14 +104,44 @@ public partial class SourceEditor : UserControl
         }
     }
 
-    // Raised just before text is pasted. Pasting into the middle of something says nothing about the format of the whole text, so only a full replacement counts
+    // Raised just before text is pasted, so anything that depends on the new text has to wait. BeginInvoke queues it up to run once the paste has finished
     private void TextArea_Pasting(object sender, DataObjectPastingEventArgs e)
     {
+        if (FormatName == "Markdown" && !e.IsDragDrop && GetPastedTable(e.SourceDataObject) is { } table)
+        {
+            var start = textEditor.SelectionStart;
+            Dispatcher.BeginInvoke(() => ReplacePastedText(start, table));
+            return;
+        }
+
+        // Pasting into the middle of something says nothing about the format of the whole text, so only a full replacement counts
         if (textEditor.SelectionLength == textEditor.Document.TextLength)
         {
-            // BeginInvoke queues this up to run once the paste has finished, by which time Text has the new text in it
             Dispatcher.BeginInvoke(() => DocumentPastedCommand?.Execute(null));
         }
+    }
+
+    // Returns null unless there are cells from a spreadsheet on the clipboard
+    private string? GetPastedTable(IDataObject clipboard)
+    {
+        if (textEditor.TextArea.Selection is RectangleSelection || clipboard.GetData(DataFormats.UnicodeText) is not string pasted || !pasted.Contains('\t'))
+        {
+            return null;
+        }
+
+        var text = textEditor.Text;
+        var selectionEnd = textEditor.SelectionStart + textEditor.SelectionLength;
+        // Excel puts its cells on the clipboard as CSV as well as text
+        var isFromSpreadsheet = clipboard.GetDataPresent(DataFormats.CommaSeparatedValue);
+        return MarkdownTablePaster.GetTable(text[..textEditor.SelectionStart], text[selectionEnd..], pasted, isFromSpreadsheet);
+    }
+
+    // The text has already been pasted as it was. Replacing it separately means that undo first brings back the plain text, for anyone who didn't want a table
+    private void ReplacePastedText(int start, string table)
+    {
+        textEditor.Document.Replace(start, textEditor.CaretOffset - start, table);
+        textEditor.CaretOffset = start + table.Length;
+        textEditor.TextArea.Caret.BringCaretToView();
     }
 
     // Raised before typed text goes into the document. In JSON, typing a closing bracket or quote that's already there steps over it
