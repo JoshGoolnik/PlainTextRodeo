@@ -23,7 +23,7 @@ internal sealed class FakeDialogService : IDialogService
     public string? LastSuggestedFileName { get; private set; }
     public List<string> Errors { get; } = [];
 
-    public string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats)
+    public string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats, string? title = null)
     {
         OpenDialogCount++;
         return OpenPath;
@@ -47,6 +47,10 @@ internal sealed class FakeDialogService : IDialogService
         DraftQuestions.Add(documentName);
         return DraftAnswer;
     }
+
+    public string? LastComparison { get; private set; }
+
+    public void ShowComparison(string title, string report) => LastComparison = report;
 
     public void ShowError(string message) => Errors.Add(message);
 }

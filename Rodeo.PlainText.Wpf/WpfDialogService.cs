@@ -10,10 +10,12 @@ namespace Rodeo.PlainText.Wpf;
 /// </summary>
 internal sealed class WpfDialogService : IDialogService
 {
-    public string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats)
+    public string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats, string? title = null)
     {
         var dialog = new OpenFileDialog
         {
+            // Empty means the usual title, "Open"
+            Title = title ?? string.Empty,
             Filter = FileDialogFilter.For(formats),
             FilterIndex = 1, // "All supported files"
             CheckFileExists = true
@@ -62,6 +64,10 @@ internal sealed class WpfDialogService : IDialogService
             _ => DraftChoice.DecideLater
         };
     }
+
+    // Show rather than ShowDialog, so the main window can still be used. Having an owner keeps it in front, and closes it when the main window closes
+    public void ShowComparison(string title, string report) =>
+        new ComparisonWindow { Owner = Owner, Title = $"{title} - {MainViewModel.AppName}", Report = report }.Show();
 
     public void ShowError(string message) => ShowMessage(message, MessageBoxButton.OK, MessageBoxImage.Error);
 

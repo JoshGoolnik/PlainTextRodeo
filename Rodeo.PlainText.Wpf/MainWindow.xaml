@@ -21,6 +21,7 @@
         <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCommand}" />
         <KeyBinding Key="S" Modifiers="Ctrl+Shift" Command="{Binding SaveAsCommand}" />
         <KeyBinding Key="F" Modifiers="Ctrl+Shift" Command="{Binding BeautifyCommand}" />
+        <KeyBinding Key="D" Modifiers="Ctrl+Shift" Command="{Binding CompareCommand}" />
     </Window.InputBindings>
     <!-- The DockPanel puts the menu along the top and gives the rest of the space to the grid underneath -->
     <DockPanel>
@@ -46,6 +47,7 @@
                     </Style>
                 </MenuItem.ItemContainerStyle>
             </MenuItem>
+            <MenuItem Header="Co_mpare with..." Command="{Binding CompareCommand}" InputGestureText="Ctrl+Shift+D" />
         </MenuItem>
     </Menu>
     <Grid>

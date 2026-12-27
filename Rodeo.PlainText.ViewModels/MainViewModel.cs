@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Windows.Input;
+using Rodeo.PlainText.Core.Comparison;
 using Rodeo.PlainText.Core.Conversion;
 using Rodeo.PlainText.Core.Entities;
 using Rodeo.PlainText.Core.Formats;
@@ -21,6 +22,9 @@ public class MainViewModel : ObservableObject
     public const string CannotBeautifyMessage = "Fix this error before beautifying. ";
     public const string CannotConvertMessage = "Couldn't convert to {0}. {1}";
     public const string DetectedMessage = "This looks like {0}. ";
+    public const string CompareDialogTitle = "Compare with";
+    public const string CannotCompareMessage = "Couldn't compare. {0}: {1}";
+    public const string UnknownFormatMessage = "Can't tell what format this file is.";
     public const string RecoveredMessage = "Recovered your unsaved changes. ";
     public const string RecoveredCopyMessage = "Recovered your unsaved changes as a new document, because {0} has been changed or moved since. ";
     public const string ConvertedMessage = "Converted from {0} to {1}.";
@@ -62,6 +66,7 @@ public class MainViewModel : ObservableObject
         SaveCommand = new RelayCommand(() => Save());
         SaveAsCommand = new RelayCommand(() => SaveAs());
         _beautifyCommand = new RelayCommand(Beautify, () => _selectedFormat?.Beautifier is not null);
+        CompareCommand = new RelayCommand(Compare);
         DetectFormatCommand = new RelayCommand(DetectFormat);
         // The parameter is the format to convert to. WPF can ask before it has set the parameter, so null gets a yes, and Convert ignores it
         _convertCommand = new RelayCommand(
@@ -89,6 +94,9 @@ public class MainViewModel : ObservableObject
 
     // Takes the format to convert to as its parameter. Available for every format except the current one
     public ICommand ConvertCommand => _convertCommand;
+
+    // Compares the current text with a file
+    public ICommand CompareCommand { get; }
 
     // The editor runs this when pasted text has replaced everything in it
     public ICommand DetectFormatCommand { get; }
@@ -309,21 +317,8 @@ public class MainViewModel : ObservableObject
             return;
         }
 
-        var path = _dialogs.ShowOpenDialog(Formats);
-        if (path is null)
+        if (ChooseAndReadFile() is not var (path, text, encoding))
         {
-            return;
-        }
-
-        string text;
-        Encoding encoding;
-        try
-        {
-            (text, encoding) = TextFileEncoding.ReadFile(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _dialogs.ShowError($"Couldn't open {Path.GetFileName(path)}: {ex.Message}");
             return;
         }
 
@@ -335,6 +330,63 @@ public class MainViewModel : ObservableObject
         if (detectedFormat is not null)
         {
             StatusText = string.Format(DetectedMessage, detectedFormat.Name) + StatusText;
+        }
+    }
+
+    // Asks for a file and reads it. Returns null if the user cancelled, or if it couldn't be read (after telling them why)
+    private (string Path, string Text, Encoding Encoding)? ChooseAndReadFile(string? title = null)
+    {
+        var path = _dialogs.ShowOpenDialog(Formats, title);
+        if (path is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var (text, encoding) = TextFileEncoding.ReadFile(path);
+            return (path, text, encoding);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _dialogs.ShowError($"Couldn't open {Path.GetFileName(path)}: {ex.Message}");
+            return null;
+        }
+    }
+
+    // Reports how the data in the current text (including any unsaved changes) differs from the data in a file. Neither of them is changed
+    private void Compare()
+    {
+        if (ChooseAndReadFile(CompareDialogTitle) is not var (path, otherText, _))
+        {
+            return;
+        }
+
+        var name = DocumentName;
+        var otherName = Path.GetFileName(path);
+        if (name == otherName)
+        {
+            // Two versions of the same file, perhaps in different folders
+            name += " (open now)";
+            otherName += " (on disk)";
+        }
+
+        // Kept up to date with whichever document is being read, so an error says which one it's in
+        var reading = name;
+        try
+        {
+            var data = DataReader.Read(_inputText, _selectedFormat);
+            reading = otherName;
+            var otherFormat = _formatRegistry.FindByFilePath(path) ?? _formatDetector.Detect(otherText) ?? throw new ConversionException(UnknownFormatMessage);
+            var otherData = DataReader.Read(otherText, otherFormat);
+
+            var notes = data.Notes.Select(note => $"{name}: {note}").Concat(otherData.Notes.Select(note => $"{otherName}: {note}"));
+            var report = ComparisonReport.Write(DataComparer.Compare(data, otherData), name, otherName, notes);
+            _dialogs.ShowComparison($"{name} and {otherName}", report);
+        }
+        catch (ConversionException ex)
+        {
+            _dialogs.ShowError(string.Format(CannotCompareMessage, reading, ex.Message));
         }
     }
 
