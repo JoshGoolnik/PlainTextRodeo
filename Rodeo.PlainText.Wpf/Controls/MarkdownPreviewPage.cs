@@ -12,7 +12,7 @@ public static class MarkdownPreviewPage
     public const string Origin = "https://0.0.0.1";
     public const string Address = Origin + "/preview";
     public const string MermaidScriptPath = "/mermaid.min.js";
-    public const string DiagramsScriptPath = "/diagrams.js";
+    public const string PreviewScriptPath = "/preview.js";
 
     // The Content Security Policy says what the page is allowed to load. Markdown can contain raw HTML, including <script> tags, and people paste it from anywhere.
     // default-src 'none' blocks everything that isn't listed: iframes, external stylesheets, fonts and so on.
@@ -21,7 +21,7 @@ public static class MarkdownPreviewPage
     // Images are allowed from https and data: URIs so that ![pictures](https://...) still show. Inline styles are for the <style> block below, and Mermaid's.
     // base-uri and form-action aren't covered by default-src, so they're blocked separately
     public const string ContentSecurityPolicy =
-        $"default-src 'none'; script-src {Origin}{MermaidScriptPath} {Origin}{DiagramsScriptPath}; "
+        $"default-src 'none'; script-src {Origin}{MermaidScriptPath} {Origin}{PreviewScriptPath}; "
         + "img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
     // A plain, GitHub-like look. Kept deliberately small: it's a preview, not a theme
@@ -54,14 +54,16 @@ public static class MarkdownPreviewPage
 
     public static string Build(string? bodyHtml)
     {
-        // In the head, because an unclosed comment in the Markdown would swallow anything after it. "defer" makes them wait for the rest of the page
+        // In the head, because an unclosed comment in the Markdown would swallow anything after it. "defer" makes them wait for the rest of the page.
+        // preview.js has to be in the page here, because it must stop Mermaid from drawing everything by itself as soon as the page has loaded
         var scripts = HasDiagram(bodyHtml)
             ? $"""
                 <script defer src="{MermaidScriptPath}"></script>
-                <script defer src="{DiagramsScriptPath}"></script>
+                <script defer src="{PreviewScriptPath}"></script>
                 """
             : string.Empty;
 
+        // No line breaks around the HTML, because preview.js compares what's in the body with the HTML of the next version
         return $"""
             <!DOCTYPE html>
             <html>
@@ -72,10 +74,7 @@ public static class MarkdownPreviewPage
             </style>
             {scripts}
             </head>
-            <body>
-            {bodyHtml ?? string.Empty}
-            </body>
-            </html>
+            <body>{bodyHtml ?? string.Empty}</body></html>
             """;
     }
 }
