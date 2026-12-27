@@ -400,4 +400,70 @@ public class FileHandlingUnitTests : IDisposable
         Assert.Equal(2, FileDialogFilter.IndexOf(formats, formats[0]));
         Assert.Equal(3, FileDialogFilter.IndexOf(formats, formats[1]));
     }
+    [Fact]
+    public void TestFileHandling_Compare_ReportsDifferencesAndChangesNothing()
+    {
+        // Arrange
+        File.WriteAllText(FilePath("a.json"), """{"x":1,"d":123}""");
+        File.WriteAllText(FilePath("b.xml"), "<root><d>five hundred</d><a>2</a></root>");
+        _dialogs.OpenPath = FilePath("a.json");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        _dialogs.OpenPath = FilePath("b.xml");
+        // Act
+        viewModel.CompareCommand.Execute(null);
+        // Assert
+        Assert.Equal("""
+            There are 3 differences between a.json and b.xml.
+
+            Only in a.json
+              x: 1
+
+            Only in b.xml
+              a: 2
+
+            Different values
+              d
+                  a.json: 123
+                  b.xml:  "five hundred"
+
+            Notes
+              b.xml has "root" around its data. That was ignored, so the two would line up.
+              At least one of these formats doesn't say what type a value is, so 5 and "5" count as the same. So do null and an empty value.
+            """.ReplaceLineEndings(), _dialogs.LastComparison);
+        Assert.Equal(FilePath("a.json"), viewModel.FilePath);
+        Assert.False(viewModel.IsDirty);
+    }
+
+    [Fact]
+    public void TestFileHandling_CompareWithItsOwnFile_ShowsUnsavedChanges()
+    {
+        // Arrange
+        File.WriteAllText(FilePath("a.json"), "[1]");
+        _dialogs.OpenPath = FilePath("a.json");
+        var viewModel = CreateViewModel();
+        viewModel.OpenCommand.Execute(null);
+        viewModel.InputText = "[2]";
+        // Act
+        viewModel.CompareCommand.Execute(null);
+        // Assert
+        Assert.StartsWith("There is 1 difference between a.json (open now) and a.json (on disk).", _dialogs.LastComparison);
+    }
+
+    [Theory]
+    [InlineData("[1", "b.json", "[1]", "Untitled: ")]
+    [InlineData("[1]", "b.json", "[1", "b.json: ")]
+    [InlineData("[1]", "b.txt", "Buy some milk", "b.txt: " + MainViewModel.UnknownFormatMessage)]
+    [InlineData("", "b.json", "[1]", "Untitled: There's no data here.")]
+    public void TestFileHandling_CompareWithError_SaysWhichDocumentItIsIn(string text, string fileName, string fileText, string expected)
+    {
+        // Arrange
+        File.WriteAllText(FilePath(fileName), fileText);
+        _dialogs.OpenPath = FilePath(fileName);
+        // Act
+        CreateViewModel(text).CompareCommand.Execute(null);
+        // Assert
+        Assert.Contains(expected, Assert.Single(_dialogs.Errors));
+        Assert.Null(_dialogs.LastComparison);
+    }
 }

@@ -9,7 +9,7 @@ namespace Rodeo.PlainText.ViewModels;
 public interface IDialogService
 {
     // Returns the chosen file path, or null if the user cancelled
-    string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats);
+    string? ShowOpenDialog(IReadOnlyList<PlainTextFormat> formats, string? title = null);
 
     // Returns the chosen file path, or null if the user cancelled
     string? ShowSaveDialog(IReadOnlyList<PlainTextFormat> formats, PlainTextFormat selectedFormat, string suggestedFileName);
@@ -18,6 +18,9 @@ public interface IDialogService
 
     // savedAt is in local time
     DraftChoice AskAboutDraft(string documentName, DateTime savedAt);
+
+    // Shown beside the main window, not in front of it, so the user can carry on editing
+    void ShowComparison(string title, string report);
 
     void ShowError(string message);
 }

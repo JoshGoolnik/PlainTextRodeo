@@ -28,6 +28,10 @@ public sealed partial class ConversionData
 
     public ConversionData(TableData table) => _table = table;
 
+    public bool IsTable => _table is not null;
+
+    public bool IsXml { get; init; }
+
     // Anything the user should know about how the data was converted
     public IReadOnlyList<string> Notes => _notes;
 
