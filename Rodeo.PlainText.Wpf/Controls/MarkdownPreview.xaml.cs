@@ -1,7 +1,9 @@
 ﻿using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -10,7 +12,7 @@ namespace Rodeo.PlainText.Wpf.Controls;
 
 /// <summary>
 /// Shows an HTML fragment from the Markdown parser in a locked-down WebView2.
-/// WebView2 has no property you can bind HTML to, so this control adds one: bind Html, and the control navigates whenever it changes.
+/// WebView2 has no property you can bind HTML to, so this control adds one: bind Html, and the control updates the page whenever it changes.
 /// </summary>
 public partial class MarkdownPreview : UserControl
 {
@@ -21,15 +23,28 @@ public partial class MarkdownPreview : UserControl
     // How long to wait after the last change before redrawing a page with diagrams
     private static readonly TimeSpan DiagramDelay = TimeSpan.FromMilliseconds(400);
 
+    // Read the first time it's needed
+    private static readonly Lazy<string> PreviewScript = new(ReadPreviewScript);
+
     private readonly DispatcherTimer _diagramTimer = new() { Interval = DiagramDelay };
     private bool _initialisationStarted;
     private bool _ready;
+
+    // True from deciding to load a page until it can be updated
+    private bool _loading;
+
+    // Which navigation is loading our page, so events about any other can be ignored
+    private ulong _navigationId;
+
+    // The HTML the page is showing (or about to), and where to scroll to once it has loaded
+    private string? _pageHtml;
+    private double _scrollPosition;
 
     public MarkdownPreview()
     {
         InitializeComponent();
         Loaded += MarkdownPreview_Loaded;
-        _diagramTimer.Tick += (_, _) => Navigate();
+        _diagramTimer.Tick += (_, _) => UpdatePage();
     }
 
     public string? Html
@@ -53,15 +68,14 @@ public partial class MarkdownPreview : UserControl
 
     private void ShowCurrentHtml()
     {
-        // WebView2 starts up asynchronously and can't show anything until it's ready. That's fine: Html always holds the latest value,
-        // and InitialiseAsync calls this again once WebView2 is up, so nothing is lost in the meantime
-        if (!_ready)
+        // WebView2 starts up asynchronously and can't show anything until it's ready, and a page can't be updated until it has loaded. That's fine:
+        // Html always holds the latest value, and this is called again once WebView2 or the page is ready, so nothing is lost in the meantime
+        if (!_ready || _loading)
         {
             return;
         }
 
-        // Drawing diagrams is slow enough to flicker if it happens on every keystroke, so wait for a pause in the typing.
-        // Stop then Start restarts the countdown
+        // Drawing diagrams is slow, so wait for a pause in the typing. Stop then Start restarts the countdown
         _diagramTimer.Stop();
         if (MarkdownPreviewPage.HasDiagram(Html))
         {
@@ -69,19 +83,125 @@ public partial class MarkdownPreview : UserControl
         }
         else
         {
-            Navigate();
+            UpdatePage();
         }
     }
 
-    private void Navigate()
+    // Changes the page that's already there if possible, which keeps its scroll position. Loading a new page would jump back to the top.
+    // async void because nothing waits for it. The methods it calls catch their own exceptions, because one escaping from here would crash the app
+    private async void UpdatePage()
     {
         _diagramTimer.Stop();
-        // Only a page with diagrams needs scripts. This setting takes effect from the next navigation, which is the one below
-        webView.CoreWebView2.Settings.IsScriptEnabled = MarkdownPreviewPage.HasDiagram(Html);
-        // WebView2 asks for this address through WebView_WebResourceRequested, which is where the page gets built.
-        // (NavigateToString would be simpler, but a page loaded that way can't load scripts from us, and it has a 2 MB limit)
-        webView.CoreWebView2.Navigate(MarkdownPreviewPage.Address);
+        if (_loading)
+        {
+            return;
+        }
+
+        // Html is null when there's a new document or format, which should start at the top.
+        // Scripts can only be switched on or off by loading a page, so that's also needed when the first diagram appears or the last one goes
+        if (Html is not { } html || MarkdownPreviewPage.HasDiagram(html) != MarkdownPreviewPage.HasDiagram(_pageHtml))
+        {
+            await LoadPageAsync();
+            return;
+        }
+
+        _pageHtml = html;
+        // Serialising the HTML turns it into a JavaScript string, with all the escaping that needs
+        if (await RunScriptAsync($"window.rodeoPreview?.show({JsonSerializer.Serialize(html)}) === true") != "true")
+        {
+            await LoadPageAsync();
+        }
     }
+
+    private async Task LoadPageAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _loading = true;
+        _scrollPosition = Html is null ? 0 : await GetScrollPositionAsync();
+        _pageHtml = Html;
+        try
+        {
+            // Only a page with diagrams needs scripts. This setting takes effect from the next navigation, which is the one below
+            webView.CoreWebView2.Settings.IsScriptEnabled = MarkdownPreviewPage.HasDiagram(_pageHtml);
+            // WebView2 asks for this address through WebView_WebResourceRequested, which is where the page gets built.
+            // (NavigateToString would be simpler, but a page loaded that way can't load scripts from us, and it has a 2 MB limit)
+            webView.CoreWebView2.Navigate(MarkdownPreviewPage.Address);
+        }
+        catch (Exception ex)
+        {
+            // For example, WebView2's own process has crashed. _loading stays true, so nothing tries to use it again
+            ShowUnavailable($"Markdown preview unavailable: {ex.Message} Restart the app to get it back.");
+        }
+    }
+
+    // The page's text is all there (though pictures may still be on their way)
+    private async void WebView_DOMContentLoaded(object? sender, CoreWebView2DOMContentLoadedEventArgs e)
+    {
+        if (e.NavigationId != _navigationId)
+        {
+            return;
+        }
+
+        // A page with a diagram has already loaded this script itself
+        if (!MarkdownPreviewPage.HasDiagram(_pageHtml))
+        {
+            await RunScriptAsync(PreviewScript.Value);
+        }
+        await RunScriptAsync($"window.rodeoPreview?.scrollToPosition({_scrollPosition.ToString(CultureInfo.InvariantCulture)})");
+        FinishLoading();
+    }
+
+    // Normally the page has already finished loading by now, and this is only needed if it couldn't be loaded
+    private void WebView_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (e.NavigationId == _navigationId && !e.IsSuccess)
+        {
+            FinishLoading();
+        }
+    }
+
+    private void FinishLoading()
+    {
+        _loading = false;
+        // Catch up with anything typed while the page was loading
+        if (Html != _pageHtml)
+        {
+            ShowCurrentHtml();
+        }
+    }
+
+    private async Task<double> GetScrollPositionAsync() =>
+        double.TryParse(await RunScriptAsync("window.scrollY"), CultureInfo.InvariantCulture, out var position) ? position : 0;
+
+    // Runs a script of ours in the page and returns its result as JSON, or null if it couldn't be run.
+    // IsScriptEnabled and the content security policy only apply to scripts in the page itself, so this works even when they block everything
+    private async Task<string?> RunScriptAsync(string script)
+    {
+        try
+        {
+            return await webView.CoreWebView2.ExecuteScriptAsync(script);
+        }
+        catch (Exception)
+        {
+            // The caller tries loading the page again, and if that fails too it says so
+            return null;
+        }
+    }
+
+    private static string ReadPreviewScript()
+    {
+        using var reader = new StreamReader(OpenResource("preview.js"));
+        return reader.ReadToEnd();
+    }
+
+    // The scripts are built into the .exe (see the .csproj), so diagrams work offline
+    private static Stream OpenResource(string fileName) =>
+        typeof(MarkdownPreview).Assembly.GetManifestResourceStream("Rodeo.Preview." + fileName)
+        ?? throw new InvalidOperationException($"{fileName} is missing from the app.");
 
     private async Task InitialiseAsync()
     {
@@ -107,7 +227,7 @@ public partial class MarkdownPreview : UserControl
         }
 
         var settings = webView.CoreWebView2.Settings;
-        // Off to begin with. Navigate switches scripts on for pages with diagrams, and the content security policy limits which ones can run
+        // Off to begin with. LoadPageAsync switches scripts on for pages with diagrams, and the content security policy limits which ones can run
         settings.IsScriptEnabled = false;
         settings.IsWebMessageEnabled = false;
         // Hides the URL box that pops up in the bottom corner when hovering over a link
@@ -116,10 +236,12 @@ public partial class MarkdownPreview : UserControl
         webView.CoreWebView2.AddWebResourceRequestedFilter(MarkdownPreviewPage.Origin + "/*", CoreWebView2WebResourceContext.All);
         webView.CoreWebView2.WebResourceRequested += WebView_WebResourceRequested;
         webView.CoreWebView2.NavigationStarting += WebView_NavigationStarting;
+        webView.CoreWebView2.DOMContentLoaded += WebView_DOMContentLoaded;
+        webView.CoreWebView2.NavigationCompleted += WebView_NavigationCompleted;
         webView.CoreWebView2.NewWindowRequested += WebView_NewWindowRequested;
 
         _ready = true;
-        ShowCurrentHtml();
+        await LoadPageAsync();
     }
 
     private void ShowUnavailable(string message)
@@ -136,18 +258,16 @@ public partial class MarkdownPreview : UserControl
         e.Response = new Uri(e.Request.Uri).GetLeftPart(UriPartial.Path) switch
         {
             MarkdownPreviewPage.Address => environment.CreateWebResourceResponse(
-                new MemoryStream(Encoding.UTF8.GetBytes(MarkdownPreviewPage.Build(Html))), 200, "OK",
+                new MemoryStream(Encoding.UTF8.GetBytes(MarkdownPreviewPage.Build(_pageHtml))), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {MarkdownPreviewPage.ContentSecurityPolicy}\r\nCache-Control: no-store"),
             MarkdownPreviewPage.Origin + MarkdownPreviewPage.MermaidScriptPath => ScriptResponse("mermaid.min.js"),
-            MarkdownPreviewPage.Origin + MarkdownPreviewPage.DiagramsScriptPath => ScriptResponse("diagrams.js"),
+            MarkdownPreviewPage.Origin + MarkdownPreviewPage.PreviewScriptPath => ScriptResponse("preview.js"),
             // Something in the Markdown with a relative address, such as ![x](picture.png)
             _ => environment.CreateWebResourceResponse(null, 404, "Not Found", string.Empty)
         };
 
-        // The scripts are built into the .exe (see the .csproj), so diagrams work offline
         CoreWebView2WebResourceResponse ScriptResponse(string fileName) => environment.CreateWebResourceResponse(
-            typeof(MarkdownPreview).Assembly.GetManifestResourceStream("Rodeo.Preview." + fileName), 200, "OK",
-            "Content-Type: text/javascript; charset=utf-8");
+            OpenResource(fileName), 200, "OK", "Content-Type: text/javascript; charset=utf-8");
     }
 
     private void WebView_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -155,6 +275,7 @@ public partial class MarkdownPreview : UserControl
         // The preview page itself, or the empty page that WebView2 starts with
         if (e.Uri == MarkdownPreviewPage.Address || e.Uri == "about:blank")
         {
+            _navigationId = e.NavigationId;
             return;
         }
 
