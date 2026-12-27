@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Rodeo.PlainText.ViewModels;
 
 namespace Rodeo.PlainText.Wpf.Controls;
 
@@ -14,7 +15,7 @@ namespace Rodeo.PlainText.Wpf.Controls;
 /// Shows an HTML fragment from the Markdown parser in a locked-down WebView2.
 /// WebView2 has no property you can bind HTML to, so this control adds one: bind Html, and the control updates the page whenever it changes.
 /// </summary>
-public partial class MarkdownPreview : UserControl
+public partial class MarkdownPreview : UserControl, IPreviewExporter
 {
     // A dependency property is what makes Html bindable in XAML. OnHtmlChanged runs whenever the bound value changes
     public static readonly DependencyProperty HtmlProperty = DependencyProperty.Register(
@@ -22,6 +23,9 @@ public partial class MarkdownPreview : UserControl
 
     // How long to wait after the last change before redrawing a page with diagrams
     private static readonly TimeSpan DiagramDelay = TimeSpan.FromMilliseconds(400);
+
+    // How long an export waits for the page to be up to date
+    private static readonly TimeSpan ExportTimeout = TimeSpan.FromSeconds(10);
 
     // Read the first time it's needed
     private static readonly Lazy<string> PreviewScript = new(ReadPreviewScript);
@@ -51,6 +55,47 @@ public partial class MarkdownPreview : UserControl
     {
         get => (string?)GetValue(HtmlProperty);
         set => SetValue(HtmlProperty, value);
+    }
+
+    public async Task ExportAsync(string path)
+    {
+        var html = await GetFinishedHtmlAsync();
+        if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            await File.WriteAllTextAsync(path, MarkdownPreviewPage.BuildForExport(Path.GetFileNameWithoutExtension(path), html));
+            return;
+        }
+
+        // WebView2 prints the page that's on the screen. Sizes are in inches, and the default is US Letter
+        var settings = webView.CoreWebView2.Environment.CreatePrintSettings();
+        if (RegionInfo.CurrentRegion.IsMetric)
+        {
+            // A4
+            (settings.PageWidth, settings.PageHeight) = (8.27, 11.69);
+        }
+        settings.MarginTop = settings.MarginBottom = settings.MarginLeft = settings.MarginRight = 0.7;
+        // The shading behind code and table headers
+        settings.ShouldPrintBackgrounds = true;
+        if (!await webView.CoreWebView2.PrintToPdfAsync(path, settings))
+        {
+            throw new IOException("The file couldn't be written. It may be open in another program.");
+        }
+    }
+
+    // Waits for any changes that aren't on the page yet, such as a diagram that's still being drawn
+    private async Task<string> GetFinishedHtmlAsync()
+    {
+        var timer = Stopwatch.StartNew();
+        while (timer.Elapsed < ExportTimeout)
+        {
+            if (_ready && !_loading && !_diagramTimer.IsEnabled
+                && await RunScriptAsync("window.rodeoPreview?.getHtml()") is { } json && JsonSerializer.Deserialize<string?>(json) is { } html)
+            {
+                return html;
+            }
+            await Task.Delay(50);
+        }
+        throw new TimeoutException("The preview isn't ready.");
     }
 
     private static void OnHtmlChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e) => ((MarkdownPreview)sender).ShowCurrentHtml();

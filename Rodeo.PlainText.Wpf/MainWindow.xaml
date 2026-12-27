@@ -32,6 +32,8 @@
             <MenuItem Header="_Open..." Command="{Binding OpenCommand}" InputGestureText="Ctrl+O" />
             <MenuItem Header="_Save" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
             <MenuItem Header="Save _As..." Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
+            <!-- Only for Markdown -->
+            <MenuItem Header="_Export as HTML or PDF..." Click="ExportMenuItem_Click" IsEnabled="{Binding IsMarkdownPreviewVisible}" />
             <Separator />
             <MenuItem Header="E_xit" Click="ExitMenuItem_Click" />
         </MenuItem>
@@ -98,7 +100,7 @@
             </TreeView.ItemTemplate>
         </TreeView>
         <!-- Markdown preview. Shares the right-hand cell with the tree view and the table; the view model decides which one is visible -->
-        <controls:MarkdownPreview Grid.Column="1" Grid.Row="1"
+        <controls:MarkdownPreview x:Name="markdownPreview" Grid.Column="1" Grid.Row="1"
                                   Html="{Binding MarkdownHtml}"
                                   Visibility="{Binding IsMarkdownPreviewVisible, Converter={StaticResource BooleanToVisibility}}" />
         <!-- CSV and TSV preview. Same cell again -->

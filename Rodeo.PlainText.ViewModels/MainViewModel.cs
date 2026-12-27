@@ -25,6 +25,7 @@ public class MainViewModel : ObservableObject
     public const string CompareDialogTitle = "Compare with";
     public const string CannotCompareMessage = "Couldn't compare. {0}: {1}";
     public const string UnknownFormatMessage = "Can't tell what format this file is.";
+    public const string ExportedMessage = "Exported to {0}.";
     public const string RecoveredMessage = "Recovered your unsaved changes. ";
     public const string RecoveredCopyMessage = "Recovered your unsaved changes as a new document, because {0} has been changed or moved since. ";
     public const string ConvertedMessage = "Converted from {0} to {1}.";
@@ -219,6 +220,30 @@ public class MainViewModel : ObservableObject
         // The changes have been saved or the user doesn't want them, so there's nothing to recover next time
         _draftStore?.Delete();
         return true;
+    }
+
+    /// <summary>
+    /// Asks where to save the preview as a web page or PDF, and saves it. The window calls this, because it has the preview.
+    /// The document itself isn't affected: it still has unsaved changes if it did before.
+    /// </summary>
+    public async Task ExportAsync(IPreviewExporter exporter)
+    {
+        var path = _dialogs.ShowExportDialog(Path.GetFileNameWithoutExtension(FilePath ?? _suggestedFileName));
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await exporter.ExportAsync(path);
+            StatusText = string.Format(ExportedMessage, path);
+        }
+        catch (Exception ex)
+        {
+            // Any exception, because this comes from WebView2 as well as from writing the file, and one escaping from here would crash the app
+            _dialogs.ShowError($"Couldn't export to {Path.GetFileName(path)}: {ex.Message}");
+        }
     }
 
     /// <summary>

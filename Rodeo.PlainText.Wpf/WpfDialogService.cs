@@ -39,6 +39,20 @@ internal sealed class WpfDialogService : IDialogService
         return ShowDialog(dialog) ? dialog.FileName : null;
     }
 
+    public string? ShowExportDialog(string suggestedFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export",
+            Filter = "Web page (*.html)|*.html|PDF document (*.pdf)|*.pdf",
+            FileName = suggestedFileName,
+            DefaultExt = "html",
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+        return ShowDialog(dialog) ? dialog.FileName : null;
+    }
+
     public UnsavedChangesChoice AskAboutUnsavedChanges(string documentName)
     {
         var answer = ShowMessage($"Do you want to save the changes to {documentName}?", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);

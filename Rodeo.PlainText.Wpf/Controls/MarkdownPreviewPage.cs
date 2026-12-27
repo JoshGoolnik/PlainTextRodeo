@@ -1,4 +1,6 @@
-﻿namespace Rodeo.PlainText.Wpf.Controls;
+﻿using System.Net;
+
+namespace Rodeo.PlainText.Wpf.Controls;
 
 /// <summary>
 /// Wraps the HTML fragment from the Markdown parser in a complete page, with styling and a content security policy, ready for WebView2.
@@ -24,6 +26,10 @@ public static class MarkdownPreviewPage
         $"default-src 'none'; script-src {Origin}{MermaidScriptPath} {Origin}{PreviewScriptPath}; "
         + "img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
+    // An exported page has no scripts of ours, so none are allowed at all. It can also show pictures from the folder it's in
+    private const string ExportContentSecurityPolicy =
+        "default-src 'none'; img-src 'self' file: https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+
     // A plain, GitHub-like look. Kept deliberately small: it's a preview, not a theme
     private const string Styles = """
         :root { color-scheme: light; }
@@ -46,6 +52,12 @@ public static class MarkdownPreviewPage
         .diagram { margin: 1em 0; text-align: center; }
         .diagram svg { max-width: 100%; height: auto; }
         .diagram-error { margin: 1em 0 0.5em; padding: 8px 12px; color: #82071e; background: #ffebe9; border-radius: 6px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; white-space: pre-wrap; }
+        @media print {
+            body { padding: 0; }
+            pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+            h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+            tr, img, .diagram { break-inside: avoid; }
+        }
         """;
 
     // Looks for what Markdig writes for a ```mermaid block. A mention of it in ordinary text doesn't match, because the quotes are escaped there
@@ -77,4 +89,23 @@ public static class MarkdownPreviewPage
             <body>{bodyHtml ?? string.Empty}</body></html>
             """;
     }
+
+    /// <summary>
+    /// A page that can be opened on its own. The body comes from the preview, so its diagrams are already drawn.
+    /// </summary>
+    public static string BuildForExport(string title, string bodyHtml) => $$"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="{{ExportContentSecurityPolicy}}">
+        <meta name="viewport" content="width=device-width">
+        <title>{{WebUtility.HtmlEncode(title)}}</title>
+        <style>
+        {{Styles}}
+        @media screen { body { max-width: 900px; margin: 0 auto; } }
+        </style>
+        </head>
+        <body>{{bodyHtml}}</body></html>
+        """;
 }
